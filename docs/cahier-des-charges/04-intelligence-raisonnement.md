@@ -1,6 +1,6 @@
 # 04 — Intelligence et raisonnement
 
-> **Statut : brouillon v1, à valider.** Décisions D54 à D65 issues de la discussion de cadrage.
+> **Statut : brouillon v1, à valider.** Décisions D54 à D65, D91 issues de la discussion de cadrage.
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
 
 ## 1. Modèles de langage
@@ -43,7 +43,8 @@ Le comportement de contradiction, de pédagogie et de rigueur est défini aux ch
 
 - **20 € par mois maximum**, en plus de l'abonnement Claude Pro. *(D64)*
 - **Priorité de budget :** la qualité de la voix est protégée en dernier. En cas de budget insuffisant, la puissance du raisonnement et la disponibilité permanente cèdent d'abord. *(D65)*
-- Piste à étudier au chapitre 08 : un petit serveur loué (cœur d'Élise), des API pour le raisonnement et la voix, mon PC pour les modèles locaux, puis la machine à domicile. *[proposition]*
+- **Décision provisoire :** voix, reconnaissance vocale et identification tournent **en local sur mon PC**. Seul le modèle de langage principal passe par un service externe. Les voix cloud ne sont qu'un repli ou une comparaison. *(D91)*
+- Les prix des services de voix en continu dépassent le budget pour un usage intensif ; l'écoute permanente en cloud est exclue. *[constat issu de la recherche, à revérifier avant achat]*
 
 ## 7. Points ouverts
 
