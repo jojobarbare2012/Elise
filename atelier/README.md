@@ -44,6 +44,15 @@ npm test                                   # SM-2, extraction de texte, validati
 - **Cartes en sens inversé** (réponse → question), avec un suivi de révision séparé. Liens « @ » toujours à jour.
 - **Téléphone** : tiroir de navigation, gestes sur les cartes (droite = Bien, gauche = À revoir), appli installable
   (PWA, interface hors ligne) — installation possible seulement en HTTPS ou localhost (ex. `tailscale serve`).
+- **Organisation** : glisser-déposer des pages dans la barre latérale (au-dessus, en dessous ou dedans), favoris,
+  corbeille 30 jours (restaure aussi les cartes, QCM, tâches et examens rattachés).
+- **Éditeur** : barre de mise en forme à la sélection (gras, italique, surligné, code, titre, lien, encadré),
+  encadrés « À retenir » / « Attention » / « Définition », modèles (chapitre, fiche pathologie, fiche nutriment,
+  fiche méthode), impression / PDF propre (bouton imprimante).
+- **Calendrier** (examens, tâches, séances du plan, révisions faites) et **Statistiques** (objectif quotidien et série,
+  révisions sur 30 jours, charge à venir, réussite par semaine, temps par matière, progression des QCM).
+- **Sauvegardes** : liste et restauration en un clic (Réglages) ; copie automatique vers un second dossier
+  (clé USB, dossier synchronisé) avec `ATELIER_SAUVEGARDE_EXTERNE=D:\\Sauvegardes\\Atelier` dans `atelier/.env`.
 - **Ollama** (local, réglable dans Réglages) reste disponible ; son contexte limité tronque les cours longs (signalé).
 
 ## Données et IA (historique)

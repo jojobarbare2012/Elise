@@ -92,3 +92,39 @@ describe('jeton', () => {
     expect((await put({ base: 0, donnees: donnees() }, { Authorization: 'Bearer secret-123' })).status).toBe(200)
   })
 })
+
+describe('sauvegardes : liste, restauration, copie externe', () => {
+  let dossierExterne
+  beforeEach(async () => {
+    dossierExterne = path.join(await mkdtemp(path.join(tmpdir(), 'atelier-ext-')), 'cle-usb', 'Atelier')
+    await demarrer({ externe: dossierExterne })
+  })
+  it('liste les sauvegardes et restaure l’une d’elles comme une nouvelle révision', async () => {
+    await put({ base: 0, donnees: donnees(1) })
+    await put({ base: 1, donnees: donnees(2) }) // crée la sauvegarde du jour (état à 1 page)
+    await put({ base: 2, donnees: donnees(7) })
+    const { sauvegardes, externe } = await (await fetch(url + '/api/sauvegardes')).json()
+    expect(sauvegardes).toHaveLength(1)
+    expect(sauvegardes[0]).toMatchObject({ pages: 1, revision: 1 })
+    expect(externe).toBe(dossierExterne)
+    const r = await fetch(url + '/api/sauvegardes/restaurer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: sauvegardes[0].nom }) })
+    expect(r.status).toBe(200)
+    expect((await r.json()).revision).toBe(4)
+    const lu = await (await fetch(url + '/api/etat')).json()
+    expect(lu.donnees.pages).toHaveLength(1)
+    // l'état remplacé (7 pages) reste récupérable dans .bak
+    expect(JSON.parse(await readFile(path.join(dossier, 'atelier.json.bak'), 'utf8')).donnees.pages).toHaveLength(7)
+  })
+  it('copie aussi la sauvegarde du jour dans le dossier externe (créé au besoin)', async () => {
+    await put({ base: 0, donnees: donnees(1) })
+    await put({ base: 1, donnees: donnees(2) })
+    expect((await readdir(dossierExterne)).filter((n) => n.startsWith('atelier-'))).toHaveLength(1)
+    expect((await (await fetch(url + '/api/sauvegardes')).json()).etatExterne).toMatchObject({ ok: true })
+  })
+  it('refuse les noms de fichier arbitraires', async () => {
+    for (const nom of ['../atelier.json', 'atelier.json', '/etc/passwd', 'atelier-2026-01-01.json/../../x']) {
+      const r = await fetch(url + '/api/sauvegardes/restaurer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom }) })
+      expect(r.status).toBe(404)
+    }
+  })
+})

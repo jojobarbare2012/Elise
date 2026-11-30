@@ -20,7 +20,8 @@ if (!['127.0.0.1', 'localhost', '::1'].includes(hote) && !jeton) {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.ico': 'image/x-icon' }
-const api = creerApi({ dossier, jeton, ollama, anthropic: { cle: process.env.ANTHROPIC_API_KEY || undefined } })
+const externe = process.env.ATELIER_SAUVEGARDE_EXTERNE || undefined
+const api = creerApi({ dossier, jeton, ollama, externe, anthropic: { cle: process.env.ANTHROPIC_API_KEY || undefined } })
 
 http.createServer((req, res) => {
   api(req, res, async () => {

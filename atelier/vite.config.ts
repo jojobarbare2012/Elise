@@ -14,6 +14,7 @@ function pluginStockage(env: Record<string, string>): Plugin {
       const api = creerApi({
         dossier: env.ATELIER_DONNEES || path.resolve('donnees'),
         jeton: env.ATELIER_JETON || undefined,
+        externe: env.ATELIER_SAUVEGARDE_EXTERNE || undefined,
         anthropic: { cle: env.ANTHROPIC_API_KEY || undefined },
       })
       server.middlewares.use((req, res, next) => { void api(req, res, next) })

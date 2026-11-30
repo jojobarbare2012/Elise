@@ -2,12 +2,13 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { JSONContent } from '@tiptap/react'
 import type {
-  Accent, Carte, DepenseIA, Sens, Examen, NatureCarte, ModuleDispo, Page, Pane, TypePane, Qcm, Question, Reglages, SessionTravail, Statut, Tache, Tentative, Vue,
+  Accent, Carte, DepenseIA, EntreeCorbeille, Revision, Sens, Examen, NatureCarte, ModuleDispo, Page, Pane, TypePane, Qcm, Question, Reglages, SessionTravail, Statut, Tache, Tentative, Vue,
 } from './types'
 import { nouvelleCarte, reviserSelonSens, type Note } from './sm2'
 import { descendantes } from './texte'
 import { iconeValide } from '../components/Icone'
 import { avecNouveau, deplacer, sans } from './espace'
+import { deplacerPage as calculerDeplacement, depuisCorbeille, purgerCorbeille, versCorbeille, type Position } from './organisation'
 
 import { nouvelId as id } from './id'
 
@@ -19,6 +20,8 @@ interface Etat {
   examens: Examen[]
   sessions: SessionTravail[]
   depensesIA: DepenseIA[]
+  corbeille: EntreeCorbeille[]
+  journalRevisions: Revision[]
   reglages: Reglages
   dispositions: Record<string, ModuleDispo[]>
   espace: Pane[]
@@ -29,6 +32,10 @@ interface Etat {
   majPage: (pageId: string, champs: Partial<Pick<Page, 'titre' | 'icone' | 'parentId'>>) => void
   majContenu: (pageId: string, contenu: JSONContent) => void
   supprimerPage: (pageId: string) => void
+  restaurerCorbeille: (entreeId: string) => void
+  viderCorbeille: (entreeId?: string) => void
+  deplacerPageVers: (pageId: string, cibleId: string, position: Position) => boolean
+  basculerFavori: (pageId: string) => void
 
   ajouterCartes: (cartes: { recto: string; verso: string; nature?: NatureCarte }[], pageId: string | null) => number
   enregistrerDepense: (tache: string, cout: number) => void
@@ -118,6 +125,8 @@ export const useStore = create<Etat>()(
       examens: [],
       sessions: [],
       depensesIA: [],
+      corbeille: [],
+      journalRevisions: [],
       reglages: REGLAGES_DEFAUT,
       dispositions: { accueil: DISPOSITION_DEFAUT },
       espace: [],
@@ -145,20 +154,29 @@ export const useStore = create<Etat>()(
         set((s) => ({
           pages: s.pages.map((p) => (p.id === pageId ? { ...p, contenu, modifieLe: Date.now() } : p)),
         })),
+      // Suppression = mise à la corbeille (30 jours), avec ses sous-pages et ses liens.
       supprimerPage: (pageId) =>
         set((s) => {
           const aSupprimer = new Set(descendantes(s.pages, pageId).map((p) => p.id))
           const vueSupprimee = s.vue.type === 'page' && aSupprimer.has(s.vue.pageId)
-          const nettoyer = (v: string | null) => (v && aSupprimer.has(v) ? null : v)
-          return {
-            pages: s.pages.filter((p) => !aSupprimer.has(p.id)),
-            cartes: s.cartes.map((c) => ({ ...c, pageId: nettoyer(c.pageId) })),
-            qcms: s.qcms.map((q) => ({ ...q, pageId: nettoyer(q.pageId) })),
-            taches: s.taches.map((t) => ({ ...t, pageId: nettoyer(t.pageId) })),
-            examens: s.examens.map((e) => ({ ...e, pageId: nettoyer(e.pageId) })),
-            vue: vueSupprimee ? { type: 'accueil' } : s.vue,
-          }
+          const { entree, ...reste } = versCorbeille(s, pageId, id())
+          return { ...reste, corbeille: [entree, ...purgerCorbeille(s.corbeille)], vue: vueSupprimee ? { type: 'accueil' } : s.vue }
         }),
+      restaurerCorbeille: (entreeId) =>
+        set((s) => {
+          const entree = s.corbeille.find((e) => e.id === entreeId)
+          if (!entree) return {}
+          return { ...depuisCorbeille(s, entree), corbeille: s.corbeille.filter((e) => e.id !== entreeId), vue: { type: 'page', pageId: entree.pages[0].id } }
+        }),
+      viderCorbeille: (entreeId) =>
+        set((s) => ({ corbeille: entreeId ? s.corbeille.filter((e) => e.id !== entreeId) : [] })),
+      deplacerPageVers: (pageId, cibleId, position) => {
+        const r = calculerDeplacement(get().pages, pageId, cibleId, position)
+        if (r) set({ pages: r })
+        return r !== null
+      },
+      basculerFavori: (pageId) =>
+        set((s) => ({ pages: s.pages.map((p) => (p.id === pageId ? { ...p, favori: !p.favori } : p)) })),
 
       ajouterCartes: (nouvelles, pageId) => {
         const existantes = new Set(get().cartes.map((c) => `${c.pageId}|${c.recto}`))
@@ -180,7 +198,13 @@ export const useStore = create<Etat>()(
         return nouveau
       },
       noterCarte: (carteId, note, sens = 'normal') =>
-        set((s) => ({ cartes: s.cartes.map((c) => (c.id === carteId ? reviserSelonSens(c, sens, note) : c)) })),
+        set((s) => ({
+          cartes: s.cartes.map((c) => (c.id === carteId ? reviserSelonSens(c, sens, note) : c)),
+          journalRevisions: [
+            ...s.journalRevisions,
+            { date: Date.now(), carteId, pageId: s.cartes.find((c) => c.id === carteId)?.pageId ?? null, note },
+          ].slice(-20000),
+        })),
       supprimerCarte: (carteId) => set((s) => ({ cartes: s.cartes.filter((c) => c.id !== carteId) })),
       supprimerCartes: (ids) => set((s) => ({ cartes: s.cartes.filter((c) => !ids.includes(c.id)) })),
 
@@ -244,8 +268,8 @@ export const useStore = create<Etat>()(
       majReglages: (r) => set((s) => ({ reglages: { ...s.reglages, ...r } })),
 
       exporter: () => {
-        const { pages, cartes, qcms, taches, examens, sessions, depensesIA, reglages, dispositions, espace } = get()
-        return JSON.stringify({ version: 3, pages, cartes, qcms, taches, examens, sessions, depensesIA, reglages, dispositions, espace }, null, 2)
+        const { pages, cartes, qcms, taches, examens, sessions, depensesIA, corbeille, journalRevisions, reglages, dispositions, espace } = get()
+        return JSON.stringify({ version: 3, pages, cartes, qcms, taches, examens, sessions, depensesIA, corbeille, journalRevisions, reglages, dispositions, espace }, null, 2)
       },
       importer: (json) => {
         const d = JSON.parse(json)
@@ -257,6 +281,8 @@ export const useStore = create<Etat>()(
           examens: d.examens ?? [],
           sessions: d.sessions ?? [],
           depensesIA: d.depensesIA ?? [],
+          corbeille: d.corbeille ?? [],
+          journalRevisions: d.journalRevisions ?? [],
           reglages: { ...REGLAGES_DEFAUT, ...(d.reglages ?? {}) },
           pages: d.pages.map((p: Page) => ({ ...p, icone: iconeValide(p.icone) })),
           dispositions: d.dispositions ?? { accueil: d.disposition ?? DISPOSITION_DEFAUT },

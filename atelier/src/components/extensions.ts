@@ -31,6 +31,9 @@ const COMMANDES: CommandeBloc[] = [
   { icone: 'code', titre: 'Bloc de code', mots: 'code', executer: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
   { icone: 'tableau', titre: 'Tableau', mots: 'tableau table', executer: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { icone: 'separateur', titre: 'Séparateur', mots: 'separateur ligne', executer: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
+  { icone: 'ampoule', titre: 'Encadré « À retenir »', mots: 'encadre retenir important callout', executer: (e, r) => e.chain().focus().deleteRange(r).wrapIn('encadre', { variante: 'retenir' }).run() },
+  { icone: 'attention', titre: 'Encadré « Attention »', mots: 'encadre attention piege callout', executer: (e, r) => e.chain().focus().deleteRange(r).wrapIn('encadre', { variante: 'attention' }).run() },
+  { icone: 'livre', titre: 'Encadré « Définition »', mots: 'encadre definition callout', executer: (e, r) => e.chain().focus().deleteRange(r).wrapIn('encadre', { variante: 'definition' }).run() },
   { icone: 'question', titre: 'Carte à retenir', detail: 'Ligne « Question :: Réponse »', mots: 'carte flashcard question', executer: (e, r) => e.chain().focus().deleteRange(r).insertContent('Question :: Réponse').run() },
 ]
 

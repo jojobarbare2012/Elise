@@ -3,6 +3,7 @@ import { useStore } from '../lib/store'
 import { reconcilier, useSynchro } from '../lib/synchro'
 import { LIBELLES } from './BandeauSynchro'
 import { etatClaude } from '../lib/llm'
+import { Sauvegardes } from './Sauvegardes'
 
 export function Reglages({ onFermer }: { onFermer: () => void }) {
   const { reglages, majReglages, exporter, importer } = useStore()
@@ -109,6 +110,8 @@ export function Reglages({ onFermer }: { onFermer: () => void }) {
               {synchro.dossier && <> Dossier des données : <span className="mono">{synchro.dossier}</span></>}</>}
         </p>
         <div className="ligne"><button className="bouton" onClick={() => void reconcilier()}>Synchroniser maintenant</button></div>
+        <h3>Sauvegardes</h3>
+        <Sauvegardes />
         <h3>Export manuel</h3>
         <div className="ligne">
           <button className="bouton" onClick={telecharger}>Exporter (JSON)</button>

@@ -30,6 +30,13 @@ const TRACES: Record<string, ReactElement> = {
   code: <path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />,
   titre: <path d="M5 5v14M5 12h10M15 5v14" />,
   question: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01" /></>,
+  etoile: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" />,
+  imprimer: <><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" /><path d="M6 14h12v7H6Z" /></>,
+  attention: <><path d="M12 3 2 20h20Z" /><path d="M12 10v4M12 17h.01" /></>,
+  ampoule: <><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3Z" /></>,
+  gras: <path d="M7 4h6a4 4 0 0 1 0 8H7Zm0 8h7a4 4 0 0 1 0 8H7Z" />,
+  italique: <path d="M10 4h8M6 20h8M14 4l-4 16" />,
+  surligne: <><path d="m15 5 4 4L9 19H5v-4Z" /><path d="M3 22h18" /></>,
   // Icônes de pages (choisies par l'utilisateur)
   page: <><path d="M6 3h9l4 4v14H6Z" /><path d="M14 3v5h5M9 13h7M9 17h5" /></>,
   livre: <><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4Z" /><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6Z" /></>,

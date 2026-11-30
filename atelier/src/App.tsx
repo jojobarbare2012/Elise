@@ -11,6 +11,8 @@ import { Qcm } from './views/Qcm'
 import { Taches } from './views/Taches'
 import { Planning } from './views/Planning'
 import { Espace } from './views/Espace'
+import { Calendrier } from './views/Calendrier'
+import { Statistiques } from './views/Statistiques'
 import { Demarrage } from './components/Demarrage'
 import { BandeauSynchro } from './components/BandeauSynchro'
 import { Icone } from './components/Icone'
@@ -67,6 +69,8 @@ export default function App() {
           {vue.type === 'taches' && <Taches />}
           {vue.type === 'planning' && <Planning />}
           {vue.type === 'espace' && <Espace />}
+          {vue.type === 'calendrier' && <Calendrier />}
+          {vue.type === 'stats' && <Statistiques />}
         </div>
       </main>
       {boot && <Demarrage onFin={finBoot} />}

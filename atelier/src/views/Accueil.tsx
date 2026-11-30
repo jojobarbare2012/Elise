@@ -7,6 +7,8 @@ import { Histo, Minuteur } from '../components/widgets'
 import { useMinuteur } from '../lib/minuteur'
 import { maitriseParPage } from '../lib/maitrise'
 import { PlanRevision } from '../components/PlanRevision'
+import { objectifEtSerie } from '../lib/organisation'
+import { OBJECTIF_DEFAUT } from './Statistiques'
 import { GrilleModules, type DefModule } from '../components/GrilleModules'
 
 function Horloge() {
@@ -38,13 +40,21 @@ function useDefinitions(): Record<string, DefModule> {
   const recentes = [...pages].sort((a, b) => b.modifieLe - a.modifieLe).slice(0, 6)
   const dernier = qcms.find((q) => q.tentatives.length)?.tentatives.at(-1)
   const maitrise = maitriseParPage(pages, cartes, qcms)
+  const { journalRevisions, reglages } = useStore()
+  const objectif = objectifEtSerie(journalRevisions, reglages.objectifCartes ?? OBJECTIF_DEFAUT)
 
   return {
     horloge: { titre: 'Horloge', icone: 'planning', rendu: () => <Horloge /> },
     cartes: {
       titre: 'Cartes à réviser', icone: 'cartes',
       voyant: () => (nbDues ? 'alerte' : 'ok'),
-      rendu: () => <Chiffre valeur={nbDues} legende={nbDues ? 'cartes en attente' : 'tout est à jour'} onClick={() => aller({ type: 'cartes' })} />,
+      rendu: () => (
+        <>
+          <Chiffre valeur={nbDues} legende={nbDues ? 'cartes en attente' : 'tout est à jour'} onClick={() => aller({ type: 'cartes' })} />
+          <div className="ligne-donnee"><span>Objectif du jour</span><span className="mono">{objectif.aujourdhui}/{reglages.objectifCartes ?? OBJECTIF_DEFAUT}</span></div>
+          <div className="ligne-donnee"><span>Série</span><span className="mono">{objectif.serie} j</span></div>
+        </>
+      ),
     },
     taches: {
       titre: 'Tâches du jour', icone: 'taches',

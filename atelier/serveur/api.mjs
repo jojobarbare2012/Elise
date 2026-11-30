@@ -8,7 +8,7 @@ import { creerClaude } from './claude.mjs'
 
 const LIMITE_CORPS = 64 * 1024 * 1024
 const HOTES_LOCAUX = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
-const COLLECTIONS = ['pages', 'cartes', 'qcms', 'taches', 'examens', 'sessions', 'depensesIA']
+const COLLECTIONS = ['pages', 'cartes', 'qcms', 'taches', 'examens', 'sessions', 'depensesIA', 'corbeille', 'journalRevisions']
 
 export function donneesValides(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.pages)) return false
@@ -41,11 +41,11 @@ function repondre(res, statut, corps) {
 }
 
 /**
- * @param {{ dossier: string, jeton?: string, ollama?: string, anthropic?: { cle?: string, baseURL?: string } }} options
+ * @param {{ dossier: string, jeton?: string, ollama?: string, anthropic?: { cle?: string, baseURL?: string }, externe?: string }} options
  * `ollama` (ex. http://127.0.0.1:11434) active le relais /ollama/* pour les appareils distants.
  */
-export function creerApi({ dossier, jeton, ollama, anthropic }) {
-  const stockage = creerStockage(path.resolve(dossier))
+export function creerApi({ dossier, jeton, ollama, anthropic, externe }) {
+  const stockage = creerStockage(path.resolve(dossier), { externe: externe ? path.resolve(externe) : undefined })
   const claude = creerClaude(anthropic)
 
   return async function api(req, res, next) {
@@ -73,6 +73,19 @@ export function creerApi({ dossier, jeton, ollama, anthropic }) {
       if (chemin === '/api/etat' && req.method === 'GET') {
         const doc = await stockage.lire()
         return repondre(res, 200, { revision: doc?.revision ?? 0, modifieLe: doc?.modifieLe ?? null, donnees: doc?.donnees ?? null, dossier: stockage.dossier })
+      }
+      if (chemin === '/api/sauvegardes' && req.method === 'GET') {
+        return repondre(res, 200, { sauvegardes: await stockage.listerSauvegardes(), externe: stockage.externe, etatExterne: stockage.etatExterne() })
+      }
+      if (chemin === '/api/sauvegardes/restaurer' && req.method === 'POST') {
+        let corps
+        try { corps = JSON.parse(await lireCorps(req)) } catch { return repondre(res, 400, { erreur: 'JSON invalide' }) }
+        const donnees = typeof corps?.nom === 'string' ? await stockage.lireSauvegarde(corps.nom) : null
+        if (!donnees || !donneesValides(donnees)) return repondre(res, 404, { erreur: 'sauvegarde introuvable ou illisible' })
+        // La restauration est une écriture normale : l'état actuel part dans .bak et reste dans la sauvegarde du jour.
+        const actuel = await stockage.lire()
+        const r = await stockage.ecrire(actuel?.revision ?? 0, donnees)
+        return repondre(res, r.conflit ? 409 : 200, { revision: r.revision })
       }
       if (chemin === '/api/ia/etat' && req.method === 'GET') {
         return repondre(res, 200, { cle: claude.cleConfiguree })

@@ -8,6 +8,8 @@ export interface Page {
   contenu: JSONContent | null
   creeLe: number
   modifieLe: number
+  ordre?: number // position parmi les pages sœurs (glisser-déposer)
+  favori?: boolean
 }
 
 export interface Carte {
@@ -99,6 +101,7 @@ export interface Reglages {
   dureePause: number
   accent: Accent
   demarrage: boolean
+  objectifCartes?: number // révisions de cartes par jour
 }
 
 export type Vue =
@@ -109,6 +112,8 @@ export type Vue =
   | { type: 'taches' }
   | { type: 'planning' }
   | { type: 'espace' }
+  | { type: 'calendrier' }
+  | { type: 'stats' }
 
 /** Un module du tableau de bord : place, largeur (1 à 3 colonnes) et visibilité. */
 export interface ModuleDispo {
@@ -133,4 +138,20 @@ export interface DepenseIA {
   date: number
   tache: string
   cout: number
+}
+
+/** Pages supprimées, gardées 30 jours avec leurs liens (cartes, QCM, tâches, examens) pour pouvoir tout restaurer. */
+export interface EntreeCorbeille {
+  id: string
+  supprimeLe: number
+  pages: Page[]
+  liens: { type: 'cartes' | 'qcms' | 'taches' | 'examens'; id: string; pageId: string }[]
+}
+
+/** Une révision de carte, pour les statistiques et la série. */
+export interface Revision {
+  date: number
+  carteId: string
+  pageId: string | null
+  note: 'encore' | 'difficile' | 'bien' | 'facile'
 }

@@ -7,6 +7,11 @@ import { formaterDuree, useMinuteur } from '../lib/minuteur'
 import { IndicateurDisque } from './BandeauSynchro'
 import { ImportCours } from './ImportCours'
 import { useState as useEtat } from 'react'
+import { enfantsTries, type Position } from '../lib/organisation'
+import { Corbeille } from './Corbeille'
+
+// Page en cours de glissement (partagée entre les nœuds de l'arbre).
+let glissee: string | null = null
 
 function NoeudPage({ page, niveau }: { page: Page; niveau: number }) {
   const pages = useStore((s) => s.pages)
@@ -14,13 +19,37 @@ function NoeudPage({ page, niveau }: { page: Page; niveau: number }) {
   const aller = useStore((s) => s.aller)
   const creerPage = useStore((s) => s.creerPage)
   const supprimerPage = useStore((s) => s.supprimerPage)
+  const deplacerPageVers = useStore((s) => s.deplacerPageVers)
   const [ouvert, setOuvert] = useState(true)
-  const enfants = pages.filter((p) => p.parentId === page.id)
+  const [cible, setCible] = useState<Position | null>(null)
+  const enfants = enfantsTries(pages, page.id)
   const actif = vue.type === 'page' && vue.pageId === page.id
+
+  // Zone visée selon la hauteur du pointeur : haut = avant, bas = après, milieu = dans la page.
+  const zone = (e: React.DragEvent<HTMLDivElement>): Position => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const y = (e.clientY - r.top) / r.height
+    return y < 0.28 ? 'avant' : y > 0.72 ? 'apres' : 'dans'
+  }
 
   return (
     <div>
-      <div className={'noeud' + (actif ? ' actif' : '')} style={{ paddingLeft: 8 + niveau * 14 }}>
+      <div
+        className={'noeud' + (actif ? ' actif' : '') + (cible ? ' cible-' + cible : '')}
+        style={{ paddingLeft: 8 + niveau * 14 }}
+        draggable
+        onDragStart={(e) => { glissee = page.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', page.id) }}
+        onDragEnd={() => { glissee = null; setCible(null) }}
+        onDragOver={(e) => { if (glissee && glissee !== page.id) { e.preventDefault(); setCible(zone(e)) } }}
+        onDragLeave={() => setCible(null)}
+        onDrop={(e) => {
+          e.preventDefault()
+          const pos = zone(e)
+          setCible(null)
+          if (glissee && deplacerPageVers(glissee, page.id, pos) && pos === 'dans') setOuvert(true)
+          glissee = null
+        }}
+      >
         <button className="noeud-fleche" onClick={() => setOuvert(!ouvert)} aria-label="Déplier">
           {enfants.length ? <Icone nom={ouvert ? 'fleche_bas' : 'fleche'} taille={12} /> : null}
         </button>
@@ -30,10 +59,10 @@ function NoeudPage({ page, niveau }: { page: Page; niveau: number }) {
         <span className="noeud-actions">
           <button title="Sous-page" onClick={() => { setOuvert(true); creerPage(page.id) }}><Icone nom="plus" taille={13} /></button>
           <button
-            title="Supprimer"
+            title="Mettre à la corbeille"
             onClick={() => {
               const n = descendantes(pages, page.id).length - 1 // toutes les sous-pages, pas seulement les directes
-              if (confirm(`Supprimer « ${page.titre || 'Sans titre'} »${n ? ` et ses ${n} sous-page(s)` : ''} ?`)) supprimerPage(page.id)
+              if (confirm(`Mettre « ${page.titre || 'Sans titre'} »${n ? ` et ses ${n} sous-page(s)` : ''} à la corbeille ? (restaurable pendant 30 jours)`)) supprimerPage(page.id)
             }}
           >
             <Icone nom="corbeille" taille={13} />
@@ -51,6 +80,8 @@ const NAV: { vue: Vue; icone: string; titre: string }[] = [
   { vue: { type: 'qcm' }, icone: 'qcm', titre: 'QCM' },
   { vue: { type: 'taches' }, icone: 'taches', titre: 'Tâches' },
   { vue: { type: 'planning' }, icone: 'planning', titre: 'Planning' },
+  { vue: { type: 'calendrier' }, icone: 'calendrier', titre: 'Calendrier' },
+  { vue: { type: 'stats' }, icone: 'graphique', titre: 'Statistiques' },
   { vue: { type: 'espace' }, icone: 'modules', titre: 'Espace de travail' },
 ]
 
@@ -59,7 +90,10 @@ export function Sidebar({ onRecherche, onReglages }: { onRecherche: () => void; 
   const vue = useStore((s) => s.vue)
   const aller = useStore((s) => s.aller)
   const creerPage = useStore((s) => s.creerPage)
-  const racines = pages.filter((p) => p.parentId === null)
+  const racines = enfantsTries(pages, null)
+  const favoris = pages.filter((p) => p.favori)
+  const nbCorbeille = useStore((s) => s.corbeille.length)
+  const [corbeille, setCorbeille] = useEtat(false)
   const { actif, finLe, maintenant, phase } = useMinuteur()
   const [importer, setImporter] = useEtat(false)
 
@@ -81,6 +115,18 @@ export function Sidebar({ onRecherche, onReglages }: { onRecherche: () => void; 
       <button className="nav-item import-cours" title="Importer un cours (PDF, photos)" onClick={() => setImporter(true)}>
         <Icone nom="livre" /> Importer un cours
       </button>
+      {favoris.length > 0 && (
+        <>
+          <div className="sidebar-section"><span>Favoris</span></div>
+          <div className="favoris">
+            {favoris.map((p) => (
+              <button key={p.id} className={'noeud-titre favori' + (vue.type === 'page' && vue.pageId === p.id ? ' actif' : '')} onClick={() => aller({ type: 'page', pageId: p.id })}>
+                <Icone nom="etoile" taille={13} /> {p.titre || 'Sans titre'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="sidebar-section">
         <span>Pages & matières</span>
         <button title="Nouvelle page" onClick={() => creerPage(null)}><Icone nom="plus" taille={15} /></button>
@@ -88,7 +134,13 @@ export function Sidebar({ onRecherche, onReglages }: { onRecherche: () => void; 
       <div className="arbre">
         {racines.map((p) => <NoeudPage key={p.id} page={p} niveau={0} />)}
         {!racines.length && <p className="vide">Aucune page.</p>}
+        {nbCorbeille > 0 && (
+          <button className="noeud-titre lien-corbeille" onClick={() => setCorbeille(true)}>
+            <Icone nom="corbeille" taille={13} /> Corbeille ({nbCorbeille})
+          </button>
+        )}
       </div>
+      {corbeille && <Corbeille onFermer={() => setCorbeille(false)} />}
       {actif && finLe && (
         <button className="minuteur-mini" onClick={() => aller({ type: 'planning' })}>
           <span className="voyant" />
