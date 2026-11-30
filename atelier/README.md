@@ -52,7 +52,7 @@ npm test                                   # SM-2, extraction de texte, validati
 - **Calendrier** (examens, tâches, séances du plan, révisions faites) et **Statistiques** (objectif quotidien et série,
   révisions sur 30 jours, charge à venir, réussite par semaine, temps par matière, progression des QCM).
 - **Sauvegardes** : liste et restauration en un clic (Réglages) ; copie automatique vers un second dossier
-  (clé USB, dossier synchronisé) avec `ATELIER_SAUVEGARDE_EXTERNE=D:\\Sauvegardes\\Atelier` dans `atelier/.env`.
+  (clé USB, dossier synchronisé) avec `ATELIER_SAUVEGARDE_EXTERNE=E:/Sauvegardes/Atelier` dans `atelier/.env`.
 - **Ollama** (local, réglable dans Réglages) reste disponible ; son contexte limité tronque les cours longs (signalé).
 
 ## Données et IA (historique)
