@@ -14,6 +14,7 @@ par moteur, puis une dernière fois pour assembler le rapport.
     python -m phase0.test_voix --moteur qwen_06_direct    # idem, sans simulation d'entrée en flux
     python -m phase0.test_voix --moteur kokoro            # Kokoro, voix française intégrée
     python -m phase0.test_voix --moteur fish              # Fish Speech de la V0 (service WSL lancé)
+    python -m phase0.test_voix --moteur pocket --normaliser   # nombres écrits en toutes lettres avant la synthèse
     python -m phase0.test_voix --rapport                  # assemble le rapport d'écoute
 
 Les fichiers sont écrits dans phase0/voix/sorties/ et le rapport dans
@@ -70,6 +71,67 @@ CONSIGNE_CHUCHOTEE = "Whisper softly in a very low, calm and gentle voice, as if
 # ---------------------------------------------------------------------------
 # Outils communs
 # ---------------------------------------------------------------------------
+
+UNITES = [
+    "zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix",
+    "onze", "douze", "treize", "quatorze", "quinze", "seize",
+]
+DIZAINES = {2: "vingt", 3: "trente", 4: "quarante", 5: "cinquante", 6: "soixante"}
+
+
+def moins_de_cent(n):
+    if n <= 16:
+        return UNITES[n]
+    if n < 20:
+        return "dix-" + UNITES[n - 10]
+    if n < 70:
+        dizaine, unite = divmod(n, 10)
+        if unite == 0:
+            return DIZAINES[dizaine]
+        return DIZAINES[dizaine] + ("-et-un" if unite == 1 else "-" + UNITES[unite])
+    if n < 80:
+        return "soixante-et-onze" if n == 71 else "soixante-" + moins_de_cent(n - 60)
+    if n == 80:
+        return "quatre-vingts"
+    return "quatre-vingt-" + moins_de_cent(n - 80)
+
+
+def moins_de_mille(n):
+    centaines, reste = divmod(n, 100)
+    if centaines == 0:
+        return moins_de_cent(reste)
+    debut = "cent" if centaines == 1 else UNITES[centaines] + "-cent"
+    if reste == 0:
+        return debut + ("s" if centaines > 1 else "")
+    return debut + "-" + moins_de_cent(reste)
+
+
+def nombre_en_lettres(n):
+    """Nombre entier en toutes lettres, en français, jusqu'à 999 999."""
+    if n >= 1_000_000:
+        return str(n)
+    milliers, reste = divmod(n, 1000)
+    if milliers == 0:
+        return moins_de_mille(reste)
+    debut = "mille" if milliers == 1 else moins_de_mille(milliers).removesuffix("s") + "-mille"
+    return debut if reste == 0 else debut + "-" + moins_de_mille(reste)
+
+
+def normaliser_texte(texte):
+    """
+    Écrit les nombres en toutes lettres (« 14 heures » → « quatorze heures »,
+    « 0,15 » → « zéro virgule quinze »). Certains moteurs lisent mal les chiffres :
+    la phrase de l'agenda de Pocket TTS était incompréhensible au premier test.
+    """
+    import re
+
+    def decimal(correspondance):
+        entier, decimales = correspondance.group(1), correspondance.group(2)
+        return f"{nombre_en_lettres(int(entier))} virgule {nombre_en_lettres(int(decimales))}"
+
+    texte = re.sub(r"(\d+),(\d+)", decimal, texte)
+    return re.sub(r"\d+", lambda c: nombre_en_lettres(int(c.group(0))), texte)
+
 
 def preparer_reference():
     """Convertit la voix de la V0 en vrai WAV mono, coupé à 15 s, pour le clonage."""
@@ -324,8 +386,15 @@ MOTEURS = {
 # Exécution d'un moteur
 # ---------------------------------------------------------------------------
 
-def tester(nom_moteur, gpu):
-    nom_complet = nom_moteur + ("_gpu" if gpu else "")
+def tester(nom_moteur, gpu, normaliser=False):
+    nom_complet = nom_moteur + ("_gpu" if gpu else "") + ("_norm" if normaliser else "")
+
+    if normaliser:
+        # Les moteurs lisent PHRASES : on remplace les textes avant de les lancer.
+        for phrase in PHRASES:
+            phrase["texte"] = normaliser_texte(phrase["texte"])
+            print(f"[VOIX] Texte normalisé : {phrase['texte']}", flush=True)
+
     dossier = DOSSIER_SORTIES / nom_complet
     vram_suivie = vram_debut()
     ERREURS_PARTIELLES.clear()
@@ -452,13 +521,14 @@ def main():
     analyseur = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     analyseur.add_argument("--moteur", choices=sorted(MOTEURS))
     analyseur.add_argument("--gpu", action="store_true", help="carte graphique (Pocket TTS, Kokoro)")
+    analyseur.add_argument("--normaliser", action="store_true", help="nombres écrits en toutes lettres")
     analyseur.add_argument("--rapport", action="store_true", help="assemble le rapport d'écoute")
     arguments = analyseur.parse_args()
 
     if arguments.rapport:
         ecrire_rapport()
     elif arguments.moteur:
-        tester(arguments.moteur, arguments.gpu)
+        tester(arguments.moteur, arguments.gpu, arguments.normaliser)
     else:
         analyseur.print_help()
 

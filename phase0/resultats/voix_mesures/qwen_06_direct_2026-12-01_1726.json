@@ -1,0 +1,81 @@
+{
+  "moteur": "qwen_06_direct",
+  "date": "2026-12-01T17:26",
+  "chargement_s": 5.7,
+  "vram_pic_mo": 2427,
+  "erreur": null,
+  "mesures": [
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "01_agenda",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\01_agenda.wav",
+      "premier_son_s": null,
+      "calcul_s": 11.226,
+      "audio_s": 5.52,
+      "vitesse": 0.49
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "02_humour",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\02_humour.wav",
+      "premier_son_s": null,
+      "calcul_s": 9.015,
+      "audio_s": 5.2,
+      "vitesse": 0.58
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "03_question",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\03_question.wav",
+      "premier_son_s": null,
+      "calcul_s": 8.95,
+      "audio_s": 5.12,
+      "vitesse": 0.57
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "04_explication",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\04_explication.wav",
+      "premier_son_s": null,
+      "calcul_s": 18.67,
+      "audio_s": 10.64,
+      "vitesse": 0.57
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "05_alerte",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\05_alerte.wav",
+      "premier_son_s": null,
+      "calcul_s": 10.2,
+      "audio_s": 5.84,
+      "vitesse": 0.57
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "06_desaccord",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\06_desaccord.wav",
+      "premier_son_s": null,
+      "calcul_s": 9.569,
+      "audio_s": 5.52,
+      "vitesse": 0.58
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "07_chiffres",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\07_chiffres.wav",
+      "premier_son_s": null,
+      "calcul_s": 11.149,
+      "audio_s": 6.4,
+      "vitesse": 0.57
+    },
+    {
+      "voix": "clone_elise_06_direct",
+      "phrase": "08_chuchote",
+      "fichier": "phase0\\voix\\sorties\\qwen_06_direct\\clone_elise_06_direct\\08_chuchote.wav",
+      "premier_son_s": null,
+      "calcul_s": 9.831,
+      "audio_s": 5.68,
+      "vitesse": 0.58
+    }
+  ]
+}
