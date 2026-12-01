@@ -61,6 +61,33 @@ python -m phase0.test_voix --moteur pocket
 deactivate
 ```
 
+### 1 bis. Débloquer le clonage de voix de Pocket TTS
+
+Le clonage de Pocket TTS est réservé aux personnes qui ont accepté ses conditions d'utilisation sur Hugging Face. Sans cela, seule la voix « estelle » fonctionne.
+
+1. Crée un compte gratuit sur huggingface.co (ou connecte-toi).
+2. Va sur la page du modèle `kyutai/pocket-tts` et accepte les conditions.
+3. Dans les paramètres de ton compte, section « Access Tokens », crée un jeton de type **Read** et copie-le.
+4. Connecte ton PC, puis relance le test (la commande de connexion te demande le jeton : colle-le dans le terminal, jamais dans le chat) :
+
+```powershell
+.venv_pocket\Scripts\activate
+```
+
+```powershell
+hf auth login
+```
+
+```powershell
+python -m phase0.test_voix --moteur pocket
+```
+
+```powershell
+deactivate
+```
+
+Si la commande `hf` est introuvable, installe-la d'abord avec `python -m pip install -U huggingface_hub`.
+
 ## 2. Qwen3-TTS (carte graphique, téléchargement de plusieurs Go)
 
 Ta RTX 5070 Ti a besoin d'une version de PyTorch compilée pour CUDA 12.8 : on l'installe en premier.
@@ -97,6 +124,22 @@ Puis lance le test (le premier lancement télécharge les deux modèles) :
 
 ```powershell
 python -m phase0.test_voix --moteur qwen
+```
+
+```powershell
+deactivate
+```
+
+### 2 bis. Qwen3-TTS 0.6B (plus petit, pour mesurer le gain de vitesse)
+
+Dans le même environnement que Qwen3-TTS :
+
+```powershell
+.venv_qwen\Scripts\activate
+```
+
+```powershell
+python -m phase0.test_voix --moteur qwen_06
 ```
 
 ```powershell

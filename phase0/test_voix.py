@@ -9,7 +9,8 @@ par moteur, puis une dernière fois pour assembler le rapport.
 
     python -m phase0.test_voix --moteur pocket            # Kyutai Pocket TTS, sur le processeur
     python -m phase0.test_voix --moteur pocket --gpu      # idem sur la carte graphique
-    python -m phase0.test_voix --moteur qwen              # Qwen3-TTS (clonage + voix avec consignes)
+    python -m phase0.test_voix --moteur qwen              # Qwen3-TTS 1.7B (clonage + voix avec consignes)
+    python -m phase0.test_voix --moteur qwen_06           # Qwen3-TTS 0.6B, clonage seul (plus rapide ?)
     python -m phase0.test_voix --moteur kokoro            # Kokoro, voix française intégrée
     python -m phase0.test_voix --moteur fish              # Fish Speech de la V0 (service WSL lancé)
     python -m phase0.test_voix --rapport                  # assemble le rapport d'écoute
@@ -137,6 +138,9 @@ def en_numpy(morceau):
 # Moteurs : chacun produit une liste de « voix » (configurations) à écouter
 # ---------------------------------------------------------------------------
 
+# Échecs d'une voix qui n'empêchent pas de tester les autres voix du même moteur.
+ERREURS_PARTIELLES = []
+
 def moteur_pocket(gpu):
     """Kyutai Pocket TTS : 100 M de paramètres, prévu pour le processeur, sortie en flux."""
     from pocket_tts import TTSModel
@@ -149,10 +153,16 @@ def moteur_pocket(gpu):
     chargement = time.perf_counter() - debut
 
     voix = {"estelle": "estelle", "clone_elise": str(preparer_reference())}
-    resultats = []
 
     for nom_voix, source in voix.items():
-        etat = modele.get_state_for_audio_prompt(source)
+        try:
+            # Le clonage demande d'accepter les conditions du modèle sur Hugging Face
+            # et d'être connecté (voir le guide) ; sans cela, seules les voix du catalogue marchent.
+            etat = modele.get_state_for_audio_prompt(source)
+        except Exception as erreur:
+            ERREURS_PARTIELLES.append(f"{nom_voix} : {type(erreur).__name__} : {erreur}")
+            print(f"[VOIX] {nom_voix} ignorée : {erreur}", flush=True)
+            continue
 
         for phrase in PHRASES:
             debut = time.perf_counter()
@@ -169,19 +179,16 @@ def moteur_pocket(gpu):
             yield nom_voix, phrase, audio, modele.sample_rate, premier, duree_calcul, chargement
 
 
-def moteur_qwen(gpu):
-    """Qwen3-TTS 1.7B : clonage de la voix de la V0, et voix avec consignes (dont le chuchotement)."""
+def cloner_avec_qwen(nom_modele, nom_voix):
+    """Clonage de la voix d'Élise avec un modèle Base de Qwen3-TTS."""
     import torch
     from qwen_tts import Qwen3TTSModel
 
     reference = str(preparer_reference())
     texte_reference = lire_texte_reference()
 
-    # 1. Clonage de la voix d'Élise (modèle Base).
     debut = time.perf_counter()
-    modele = Qwen3TTSModel.from_pretrained(
-        "Qwen/Qwen3-TTS-12Hz-1.7B-Base", device_map="cuda:0", dtype=torch.bfloat16
-    )
+    modele = Qwen3TTSModel.from_pretrained(nom_modele, device_map="cuda:0", dtype=torch.bfloat16)
     chargement = time.perf_counter() - debut
 
     for phrase in PHRASES:
@@ -194,10 +201,24 @@ def moteur_qwen(gpu):
             x_vector_only_mode=texte_reference is None,
         )
         duree_calcul = time.perf_counter() - debut
-        yield "clone_elise", phrase, audios[0], frequence, None, duree_calcul, chargement
+        yield nom_voix, phrase, audios[0], frequence, None, duree_calcul, chargement
 
     del modele
     torch.cuda.empty_cache()
+
+
+def moteur_qwen_06(gpu):
+    """Qwen3-TTS 0.6B : même clonage que le 1.7B, pour mesurer le gain de vitesse."""
+    yield from cloner_avec_qwen("Qwen/Qwen3-TTS-12Hz-0.6B-Base", "clone_elise_06")
+
+
+def moteur_qwen(gpu):
+    """Qwen3-TTS 1.7B : clonage de la voix de la V0, et voix avec consignes (dont le chuchotement)."""
+    import torch
+    from qwen_tts import Qwen3TTSModel
+
+    # 1. Clonage de la voix d'Élise (modèle Base).
+    yield from cloner_avec_qwen("Qwen/Qwen3-TTS-12Hz-1.7B-Base", "clone_elise")
 
     # 2. Voix prédéfinie guidée par une consigne de style (modèle CustomVoice).
     debut = time.perf_counter()
@@ -277,6 +298,7 @@ def moteur_factice(gpu):
 MOTEURS = {
     "pocket": moteur_pocket,
     "qwen": moteur_qwen,
+    "qwen_06": moteur_qwen_06,
     "kokoro": moteur_kokoro,
     "fish": moteur_fish,
     "factice": moteur_factice,
@@ -291,6 +313,7 @@ def tester(nom_moteur, gpu):
     nom_complet = nom_moteur + ("_gpu" if gpu else "")
     dossier = DOSSIER_SORTIES / nom_complet
     vram_suivie = vram_debut()
+    ERREURS_PARTIELLES.clear()
     mesures = []
     chargement = None
 
@@ -314,7 +337,7 @@ def tester(nom_moteur, gpu):
                 f"pour {duree_audio:.1f} s d'audio",
                 flush=True,
             )
-        erreur = None
+        erreur = " ; ".join(ERREURS_PARTIELLES) or None
 
     except Exception as exception:
         erreur = f"{type(exception).__name__} : {exception}"
@@ -378,8 +401,12 @@ def ecrire_rapport():
                 f"{f'{premier:.2f} s' if premier is not None else 'pas de flux'} | "
                 f"{f'{vitesse:.1f}' if vitesse else '—'} | "
                 f"{str(resume['vram_pic_mo']) + ' Mo' if resume['vram_pic_mo'] else '—'} | "
-                f"{'ÉCHEC : ' + resume['erreur'] if resume['erreur'] else 'ok'} |"
+                f"{'ok' if mesures else 'ÉCHEC'} |"
             )
+
+    erreurs = [f"- **{r['moteur']}** : {r['erreur']}" for r in resumes if r["erreur"]]
+    if erreurs:
+        lignes += ["", "Erreurs :", ""] + erreurs
 
     lignes += [
         "",
