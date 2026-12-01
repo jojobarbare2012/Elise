@@ -1,0 +1,81 @@
+{
+  "moteur": "pocket",
+  "date": "2026-12-01T17:10",
+  "chargement_s": 2.4,
+  "vram_pic_mo": null,
+  "erreur": "clone_elise : ValueError : We could not download the weights for the model with voice cloning, but you're trying to use voice cloning. Without voice cloning, you can use our catalog of voices ['cosette', 'marius', 'javert', 'alba', 'jean', 'anna', 'vera', 'fantine', 'charles', 'paul', 'eponine', 'azelma', 'george', 'mary', 'jane', 'michael', 'eve', 'bill_boerst', 'peter_yearsley', 'stuart_bell', 'caro_davy', 'giovanni', 'lola', 'juergen', 'rafael', 'daan', 'estelle']. If you want access to the model with voice cloning, go to https://huggingface.co/kyutai/pocket-tts and accept the terms, then make sure you're logged in locally with `uvx hf auth login`.",
+  "mesures": [
+    {
+      "voix": "estelle",
+      "phrase": "01_agenda",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\01_agenda.wav",
+      "premier_son_s": 0.22541840000121738,
+      "calcul_s": 1.172,
+      "audio_s": 5.44,
+      "vitesse": 4.64
+    },
+    {
+      "voix": "estelle",
+      "phrase": "02_humour",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\02_humour.wav",
+      "premier_son_s": 0.08337750000100641,
+      "calcul_s": 0.786,
+      "audio_s": 3.76,
+      "vitesse": 4.79
+    },
+    {
+      "voix": "estelle",
+      "phrase": "03_question",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\03_question.wav",
+      "premier_son_s": 0.07892730000094161,
+      "calcul_s": 0.73,
+      "audio_s": 3.6,
+      "vitesse": 4.93
+    },
+    {
+      "voix": "estelle",
+      "phrase": "04_explication",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\04_explication.wav",
+      "premier_son_s": 0.0847728000007919,
+      "calcul_s": 1.911,
+      "audio_s": 9.12,
+      "vitesse": 4.77
+    },
+    {
+      "voix": "estelle",
+      "phrase": "05_alerte",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\05_alerte.wav",
+      "premier_son_s": 0.09203030000026047,
+      "calcul_s": 1.052,
+      "audio_s": 5.04,
+      "vitesse": 4.79
+    },
+    {
+      "voix": "estelle",
+      "phrase": "06_desaccord",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\06_desaccord.wav",
+      "premier_son_s": 0.08393690000048082,
+      "calcul_s": 0.828,
+      "audio_s": 3.92,
+      "vitesse": 4.73
+    },
+    {
+      "voix": "estelle",
+      "phrase": "07_chiffres",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\07_chiffres.wav",
+      "premier_son_s": 0.08621930000117572,
+      "calcul_s": 1.078,
+      "audio_s": 5.2,
+      "vitesse": 4.83
+    },
+    {
+      "voix": "estelle",
+      "phrase": "08_chuchote",
+      "fichier": "phase0\\voix\\sorties\\pocket\\estelle\\08_chuchote.wav",
+      "premier_son_s": 0.08499540000048,
+      "calcul_s": 0.832,
+      "audio_s": 4.0,
+      "vitesse": 4.81
+    }
+  ]
+}

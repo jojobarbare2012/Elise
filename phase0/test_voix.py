@@ -11,6 +11,7 @@ par moteur, puis une dernière fois pour assembler le rapport.
     python -m phase0.test_voix --moteur pocket --gpu      # idem sur la carte graphique
     python -m phase0.test_voix --moteur qwen              # Qwen3-TTS 1.7B (clonage + voix avec consignes)
     python -m phase0.test_voix --moteur qwen_06           # Qwen3-TTS 0.6B, clonage seul (plus rapide ?)
+    python -m phase0.test_voix --moteur qwen_06_direct    # idem, sans simulation d'entrée en flux
     python -m phase0.test_voix --moteur kokoro            # Kokoro, voix française intégrée
     python -m phase0.test_voix --moteur fish              # Fish Speech de la V0 (service WSL lancé)
     python -m phase0.test_voix --rapport                  # assemble le rapport d'écoute
@@ -179,8 +180,15 @@ def moteur_pocket(gpu):
             yield nom_voix, phrase, audio, modele.sample_rate, premier, duree_calcul, chargement
 
 
-def cloner_avec_qwen(nom_modele, nom_voix):
-    """Clonage de la voix d'Élise avec un modèle Base de Qwen3-TTS."""
+def cloner_avec_qwen(nom_modele, nom_voix, non_streaming_mode=False):
+    """
+    Clonage de la voix d'Élise avec un modèle Base de Qwen3-TTS.
+
+    non_streaming_mode : à False (valeur par défaut de Qwen3-TTS), le modèle simule
+    une entrée de texte en flux, ce qui peut le ralentir ; à True, il reçoit le
+    texte d'un bloc. Testé parce que le 0.6B n'est pas plus rapide que le 1.7B
+    (0,6 fois le temps réel pour les deux), signe que la taille n'est pas en cause.
+    """
     import torch
     from qwen_tts import Qwen3TTSModel
 
@@ -199,6 +207,7 @@ def cloner_avec_qwen(nom_modele, nom_voix):
             ref_audio=reference,
             ref_text=texte_reference,
             x_vector_only_mode=texte_reference is None,
+            non_streaming_mode=non_streaming_mode,
         )
         duree_calcul = time.perf_counter() - debut
         yield nom_voix, phrase, audios[0], frequence, None, duree_calcul, chargement
@@ -210,6 +219,11 @@ def cloner_avec_qwen(nom_modele, nom_voix):
 def moteur_qwen_06(gpu):
     """Qwen3-TTS 0.6B : même clonage que le 1.7B, pour mesurer le gain de vitesse."""
     yield from cloner_avec_qwen("Qwen/Qwen3-TTS-12Hz-0.6B-Base", "clone_elise_06")
+
+
+def moteur_qwen_06_direct(gpu):
+    """Qwen3-TTS 0.6B, texte donné d'un bloc : mesure l'effet de la simulation de flux."""
+    yield from cloner_avec_qwen("Qwen/Qwen3-TTS-12Hz-0.6B-Base", "clone_elise_06_direct", non_streaming_mode=True)
 
 
 def moteur_qwen(gpu):
@@ -299,6 +313,7 @@ MOTEURS = {
     "pocket": moteur_pocket,
     "qwen": moteur_qwen,
     "qwen_06": moteur_qwen_06,
+    "qwen_06_direct": moteur_qwen_06_direct,
     "kokoro": moteur_kokoro,
     "fish": moteur_fish,
     "factice": moteur_factice,

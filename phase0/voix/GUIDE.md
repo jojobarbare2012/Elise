@@ -142,6 +142,12 @@ Dans le même environnement que Qwen3-TTS :
 python -m phase0.test_voix --moteur qwen_06
 ```
 
+Puis la même chose sans la simulation d'entrée en flux, qui pourrait ralentir le modèle :
+
+```powershell
+python -m phase0.test_voix --moteur qwen_06_direct
+```
+
 ```powershell
 deactivate
 ```
