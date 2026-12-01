@@ -72,7 +72,7 @@ La phase 1 n'est **pas une réécriture complète**. Elle porte sur la chaîne v
 Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 
 - Audit de la V0 (section 2). *(D10)*
-- **Test d'écoute** des voix locales en français, chuchotement compris. *(D65, D91)*
+- **Test d'écoute** des voix locales en français : **fait** le 2026-12-01 (Pocket TTS, Qwen3-TTS). Choix provisoire : Pocket TTS avec clonage (D131). Restent l'expressivité et le chuchotement. Script : `phase0/test_voix.py` ; guide : `phase0/voix/GUIDE.md`.
 - ~~**Test de Haiku 5.5** sur mes vrais usages~~ : **fait** le 2026-12-01, trois passages, configuration validée (D130). Script : `phase0/test_modeles.py` ; résultats : `phase0/resultats/`.
 - **Test de l'atelier** : cartes et QCM générés avec Haiku et Sonnet sur un vrai chapitre, comparés. *(D120)*
 - **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble, avec un **plafond qui laisse de la marge** pour mes propres usages. *(D74, D128)*
