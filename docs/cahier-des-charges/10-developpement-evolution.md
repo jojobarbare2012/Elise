@@ -134,4 +134,3 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 | Détection du destinataire en écoute permanente | 03 |
 | Audit de la branche de l'atelier, si utile | 10 |
 | Ordre des phases au-delà de la phase 3 | 10 |
-| Points en suspens des chapitres 05 (urgence en cours, erreur dangereuse) et 04 (source fiable) | Fin du cahier des charges |

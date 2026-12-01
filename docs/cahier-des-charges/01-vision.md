@@ -49,7 +49,7 @@ Je me réveille. Élise me dit bonjour et me résume ma journée : rendez-vous, 
 
 | Point | Chapitre |
 |---|---|
-| Définition d'une « source fiable » selon le domaine | 04 |
+| ~~Définition d'une « source fiable »~~ : tranché, voir D124 et D125 | 04 |
 | Périmètre exact de contrôle (appartement, PC) | 05, 06 |
 | Sécurité du contrôle à distance du PC | 09 |
 | Définition d'une « urgence » | 05 |
