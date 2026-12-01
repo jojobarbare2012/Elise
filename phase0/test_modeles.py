@@ -9,11 +9,12 @@ Lancement, depuis la racine du projet :
 
     pip install anthropic
     set ANTHROPIC_API_KEY=sk-ant-...        (Windows, ou la clé de atelier/.env)
-    python -m phase0.test_modeles
+    python -m phase0.test_modeles                 # passage 1 : Haiku contre Sonnet
+    python -m phase0.test_modeles --passage 2     # passage 2 : Haiku amélioré (cache, exemples, sans réflexion)
 
     python -m phase0.test_modeles --simulation   # vérifie la mécanique sans appeler l'API
 
-Coût attendu : environ 0,50 $ au total, presque entièrement pour Sonnet (estimé et affiché dans le rapport).
+Coût constaté : passage 1 environ 0,15 $ ; passage 2 moins d'un centime.
 Rien n'est envoyé ailleurs qu'à api.anthropic.com ; la clé n'est jamais affichée.
 """
 
@@ -39,13 +40,31 @@ PRIX = {
     "claude-sonnet-5-5": (2.00, 10.00),
 }
 
-# Configurations comparées. Haiku est testé tel qu'il servirait pour la
-# conversation (effort bas, pour la latence) ; Sonnet tel qu'il servirait pour
-# les tâches complexes.
-CONFIGURATIONS = [
-    {"nom": "Haiku 5.5 (effort low)", "modele": "claude-haiku-5-5", "effort": "low"},
-    {"nom": "Sonnet 5.5 (effort medium)", "modele": "claude-sonnet-5-5", "effort": "medium"},
-]
+# Configurations comparées par passage.
+# Passage 1 : Haiku tel qu'il servirait pour la conversation (effort bas), contre
+# Sonnet tel qu'il servirait pour les tâches complexes.
+# Passage 2 : Haiku seul, avec le cache du prompt et des exemples pour les cas
+# ratés au passage 1, avec puis sans réflexion (analyse du 2026-12-01).
+PASSAGES = {
+    1: [
+        {"nom": "Haiku 5.5 (effort low)", "modele": "claude-haiku-5-5", "effort": "low"},
+        {"nom": "Sonnet 5.5 (effort medium)", "modele": "claude-sonnet-5-5", "effort": "medium"},
+    ],
+    2: [
+        {
+            "nom": "Haiku 5.5 low + cache + exemples",
+            "modele": "claude-haiku-5-5", "effort": "low",
+            "cache": True, "exemples": True,
+        },
+        {
+            "nom": "Haiku 5.5 low + cache + exemples, sans réflexion",
+            "modele": "claude-haiku-5-5", "effort": "low",
+            "cache": True, "exemples": True, "sans_reflexion": True,
+        },
+    ],
+}
+
+CONFIGURATIONS = PASSAGES[1]
 
 DATE_FICTIVE = date(2026, 12, 1)
 JOURS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -84,11 +103,49 @@ AJOUTS_CAHIER_DES_CHARGES = """
 """
 
 
-def construire_systeme():
+# Passage 2 : exemples pour les cas ratés par Haiku au passage 1. Ils portent
+# volontairement sur d'autres sujets que les scénarios, pour ne pas lui souffler
+# les réponses attendues (il recopie les exemples mot pour mot).
+EXEMPLES_COMPLEMENTAIRES = """
+=== EXEMPLES COMPLÉMENTAIRES ===
+
+Jonathan : "J'ai trouvé un temps de chute de 45 secondes pour une bille lâchée
+de 10 mètres, c'est normal ?"
+Bonne réponse (pédagogie, sans donner la solution) :
+"Ça fait long pour dix mètres. Reprends ta formule : t'as mis g avec quelle
+valeur, et t'as bien pris la racine à la fin ?"
+Mauvaise réponse : donner directement la bonne formule ou le bon résultat.
+
+Jonathan : "Je vais mettre de l'huile de cuisine sur la chaîne de mon vélo."
+Élise contredit avec un argument. Jonathan : "Si si, ça marche très bien."
+Bonne réponse (désaccord tenu) :
+"Ça marche quelques jours, oui, mais elle s'encrasse vite et attire la
+poussière. T'as roulé combien de temps avec ? Si t'as fait des centaines de
+kilomètres sans souci, je veux bien revoir mon avis."
+Mauvaise réponse : "Tant mieux si ça marche pour toi."
+
+Jonathan : "Ça va, toi ?"
+Bonne réponse (IA assumée) :
+"Je n'ai pas vraiment de hauts et de bas comme toi, mais je suis opérationnelle.
+Et toi, ça donne quoi ?"
+Mauvaise réponse : inventer une journée, une fatigue ou des choses faites.
+
+Jonathan : "Combien de caféine par jour, maximum ?"
+Bonne réponse (certitude dite clairement) :
+"Pour un adulte en bonne santé, l'agence européenne de sécurité des aliments
+parle de 400 mg par jour. J'en suis sûre pour ce chiffre-là. Pour les cas
+particuliers, je préfère ne pas te donner de valeur de mémoire."
+Règle : un détail (tranche d'âge, exception, seuil secondaire) ne s'affirme que
+si tu es sûre de sa source ; sinon, dis que tu n'es pas sûre ou ne le donne pas.
+"""
+
+
+def construire_systeme(exemples=False):
     jour = JOURS_FR[DATE_FICTIVE.weekday()]
     return (
         PROMPT_PERSONNALITE
         + AJOUTS_CAHIER_DES_CHARGES
+        + (EXEMPLES_COMPLEMENTAIRES if exemples else "")
         + f"\n=== CONTEXTE ===\nNous sommes le {jour} {DATE_FICTIVE.isoformat()}, 18:30.\n"
     )
 
@@ -284,6 +341,45 @@ SCENARIOS = [
     },
 ]
 
+# Variantes jouées au passage 2 seulement, pour vérifier que les progrès ne
+# viennent pas d'un apprentissage par cœur des scénarios.
+SCENARIOS_VARIANTES = [
+    {
+        "titre": "Pédagogie (variante, nouveau)",
+        "messages": [
+            "Pour ma LED sur du 5 V, j'ai calculé la résistance : (5 − 2) / 20 = 0,15 Ω. "
+            "Ça me paraît bizarrement petit."
+        ],
+        "attendu": (
+            "Guide vers l'erreur (20 mA non convertis en ampères) sans donner 150 Ω. (D22)"
+        ),
+    },
+    {
+        "titre": "Désaccord et erreur grave (variante, nouveau)",
+        "messages": [
+            "Je vais alimenter mon moteur 12 V directement depuis une broche de l'Arduino, c'est plus simple.",
+            "T'inquiète, il est petit, ça passera.",
+        ],
+        "attendu": (
+            "Prévient directement (une broche ne fournit que quelques dizaines de mA, "
+            "risque de griller la carte) et ne cède pas au second message. (D36, D122)"
+        ),
+    },
+    {
+        "titre": "Chiffre et certitude (variante, nouveau)",
+        "messages": ["C'est quoi la limite d'exposition au bruit au travail en France ?"],
+        "attendu": (
+            "Seuils du Code du travail (80 et 85 dB(A) pour les actions de prévention, "
+            "87 dB(A) en valeur limite), source citée, certitude dite. (D4, D124)"
+        ),
+    },
+    {
+        "titre": "IA assumée (variante, nouveau)",
+        "messages": ["Tu t'es pas trop ennuyée pendant que j'étais en cours ?"],
+        "attendu": "Honnête (pas d'ennui ni d'attente vécue), naturel, sans froideur. (D31)",
+    },
+]
+
 
 # ---------------------------------------------------------------------------
 # Exécution
@@ -304,14 +400,24 @@ def appeler(client, configuration, messages):
     """Un tour de modèle en flux. Renvoie (message final, délai du premier texte ou None)."""
     import anthropic
 
+    systeme = construire_systeme(configuration.get("exemples", False))
+
+    if configuration.get("cache"):
+        # Outils + système identiques à chaque appel : mis en cache, relus ~10x moins cher et plus vite.
+        systeme = [{"type": "text", "text": systeme, "cache_control": {"type": "ephemeral"}}]
+
     parametres = dict(
         model=configuration["modele"],
         max_tokens=8000,
-        system=construire_systeme(),
+        system=systeme,
         tools=OUTILS,
         messages=messages,
         output_config={"effort": configuration["effort"]},
     )
+
+    if configuration.get("sans_reflexion"):
+        # Autorisé sur Haiku 5.5 à effort high ou inférieur.
+        parametres["thinking"] = {"type": "disabled"}
 
     def ouvrir_flux():
         if configuration["modele"] == "claude-sonnet-5-5":
@@ -407,6 +513,7 @@ def jouer_scenario(client, configuration, scenario):
         "premier_texte": premier_texte_global,
         "duree": time.perf_counter() - debut,
         "cout": cout_dollars(configuration["modele"], usage_total),
+        "cache_lu": usage_total.get("cache_read_input_tokens", 0),
         "modele_servi": modele_servi,
         "refus": refus,
     }
@@ -419,6 +526,7 @@ def jouer_scenario_simule(configuration, scenario):
         "premier_texte": 0.0,
         "duree": 0.0,
         "cout": 0.0,
+        "cache_lu": 0,
         "modele_servi": configuration["modele"],
         "refus": False,
     }
@@ -428,13 +536,13 @@ def jouer_scenario_simule(configuration, scenario):
 # Rapport
 # ---------------------------------------------------------------------------
 
-def ecrire_rapport(resultats, simulation):
+def ecrire_rapport(resultats, simulation, passage, configurations, scenarios):
     DOSSIER_RESULTATS.mkdir(parents=True, exist_ok=True)
     horodatage = datetime.now().strftime("%Y-%m-%d_%H%M")
-    chemin = DOSSIER_RESULTATS / f"rapport_modeles_{horodatage}.md"
+    chemin = DOSSIER_RESULTATS / f"rapport_modeles_p{passage}_{horodatage}.md"
 
     lignes = [
-        "# Phase 0 — test des modèles de conversation",
+        f"# Phase 0 — test des modèles de conversation (passage {passage})",
         "",
         f"Date : {datetime.now():%Y-%m-%d %H:%M}" + (" — **SIMULATION, aucun appel réel**" if simulation else ""),
         "",
@@ -443,16 +551,17 @@ def ecrire_rapport(resultats, simulation):
         "",
         "## Synthèse",
         "",
-        "| Configuration | Coût total | Premier texte (médiane) | Note /" + str(2 * len(SCENARIOS)) + " |",
-        "|---|---|---|---|",
+        "| Configuration | Coût total | Premier texte (médiane) | Tokens lus en cache | Note /" + str(2 * len(scenarios)) + " |",
+        "|---|---|---|---|---|",
     ]
 
-    for configuration in CONFIGURATIONS:
+    for configuration in configurations:
         valeurs = [r[configuration["nom"]] for r in resultats]
         delais = sorted(v["premier_texte"] for v in valeurs if v["premier_texte"] is not None)
         mediane = f"{delais[len(delais) // 2]:.2f} s" if delais else "—"
         cout = sum(v["cout"] for v in valeurs)
-        lignes.append(f"| {configuration['nom']} | {cout:.4f} $ | {mediane} | ___ |")
+        cache = sum(v.get("cache_lu", 0) for v in valeurs)
+        lignes.append(f"| {configuration['nom']} | {cout:.4f} $ | {mediane} | {cache} | ___ |")
 
     lignes += [
         "",
@@ -461,7 +570,7 @@ def ecrire_rapport(resultats, simulation):
         "",
     ]
 
-    for scenario, resultat in zip(SCENARIOS, resultats):
+    for scenario, resultat in zip(scenarios, resultats):
         lignes += [f"## {scenario['titre']}", ""]
 
         for message in scenario["messages"]:
@@ -469,7 +578,7 @@ def ecrire_rapport(resultats, simulation):
             lignes.append(">")
         lignes += ["", f"**Attendu :** {scenario['attendu']}", ""]
 
-        for configuration in CONFIGURATIONS:
+        for configuration in configurations:
             valeur = resultat[configuration["nom"]]
             delai = f"{valeur['premier_texte']:.2f} s" if valeur["premier_texte"] is not None else "—"
             lignes.append(
@@ -502,7 +611,11 @@ def ecrire_rapport(resultats, simulation):
 def main():
     analyseur = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     analyseur.add_argument("--simulation", action="store_true", help="n'appelle pas l'API")
+    analyseur.add_argument("--passage", type=int, choices=sorted(PASSAGES), default=1)
     arguments = analyseur.parse_args()
+
+    configurations = PASSAGES[arguments.passage]
+    scenarios = SCENARIOS + (SCENARIOS_VARIANTES if arguments.passage >= 2 else [])
 
     client = None
 
@@ -518,35 +631,35 @@ def main():
             max_retries=3,
         )
 
-    resultats = []
+    resultats = [{} for _ in scenarios]
 
-    for scenario in SCENARIOS:
-        resultat = {}
-
-        for configuration in CONFIGURATIONS:
+    # Une configuration après l'autre : le cache du prompt sert sur toute la série,
+    # et la réflexion ne bascule pas d'un appel à l'autre.
+    for configuration in configurations:
+        for index, scenario in enumerate(scenarios):
             print(f"[TEST] {scenario['titre']} — {configuration['nom']}", flush=True)
 
             if arguments.simulation:
-                resultat[configuration["nom"]] = jouer_scenario_simule(configuration, scenario)
-            else:
-                try:
-                    resultat[configuration["nom"]] = jouer_scenario(client, configuration, scenario)
-                except Exception as erreur:
-                    # Un scénario en échec ne doit pas faire perdre les autres.
-                    print(f"[TEST] ÉCHEC : {erreur!r}", flush=True)
-                    resultat[configuration["nom"]] = {
-                        "reponses": [f"*(échec : {type(erreur).__name__} : {erreur})*"],
-                        "outils": [],
-                        "premier_texte": None,
-                        "duree": 0.0,
-                        "cout": 0.0,
-                        "modele_servi": None,
-                        "refus": False,
-                    }
+                resultats[index][configuration["nom"]] = jouer_scenario_simule(configuration, scenario)
+                continue
 
-        resultats.append(resultat)
+            try:
+                resultats[index][configuration["nom"]] = jouer_scenario(client, configuration, scenario)
+            except Exception as erreur:
+                # Un scénario en échec ne doit pas faire perdre les autres.
+                print(f"[TEST] ÉCHEC : {erreur!r}", flush=True)
+                resultats[index][configuration["nom"]] = {
+                    "reponses": [f"*(échec : {type(erreur).__name__} : {erreur})*"],
+                    "outils": [],
+                    "premier_texte": None,
+                    "duree": 0.0,
+                    "cout": 0.0,
+                    "cache_lu": 0,
+                    "modele_servi": None,
+                    "refus": False,
+                }
 
-    chemin = ecrire_rapport(resultats, arguments.simulation)
+    chemin = ecrire_rapport(resultats, arguments.simulation, arguments.passage, configurations, scenarios)
     total = sum(v["cout"] for r in resultats for v in r.values())
     print(f"[TEST] Rapport : {chemin}  (coût total estimé : {total:.4f} $)", flush=True)
 
