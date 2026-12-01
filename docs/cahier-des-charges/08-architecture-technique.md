@@ -1,0 +1,88 @@
+# 08 — Architecture technique
+
+> **Statut : brouillon v1, à valider.** Décisions D91 à D99 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
+
+## 1. Principes
+
+1. **Local d'abord pour la voix.** Reconnaissance vocale, synthèse vocale, détection de parole et identification de la voix tournent sur mon PC. *(D91)*
+2. **Un seul service externe : le modèle de langage**, derrière une couche d'abstraction qui permet de changer de fournisseur sans reconstruire. *(D18, D63, D91)*
+3. **Les données sensibles ne quittent jamais ma machine.** *(D48)*
+4. **Interfaces séparables du cœur**, pour pouvoir ajouter un écran dédié et, plus tard, des appareils distants. *(D53, D99)*
+5. **Budget de quelques euros par mois**, avec un plafond strict à 20 €, en plus de l'abonnement Claude Pro. *(D64, D96)*
+
+## 2. Phases d'infrastructure
+
+| Phase | Ce qui tourne | Ce que ça permet |
+|---|---|---|
+| **1 — À la maison** | Tout sur le PC ; seul le modèle de langage est distant | Élise complète chez moi. PC éteint : seul l'agenda standard fonctionne *(D99)* |
+| **2 — Portabilité** | Ajout d'un petit serveur loué (quelques euros par mois) | Chat écrit, mémoire et contexte accessibles hors de chez moi *(D92, D99)* |
+| **3 — Machine à domicile** | Une machine allumée en permanence chez moi | Voix partout, puis remplacement progressif du modèle distant par un modèle local *(D18, D47)* |
+
+## 3. Modèles de langage
+
+- **Conversation par défaut :** Claude **Haiku 5.5** ou un équivalent économique. *Provisoire, sous réserve de test sur mes vrais usages.* *(D93)*
+- **Tâches complexes :** Claude **Sonnet 5.5**. Opus n'est pas utilisé par défaut. *(D94)*
+- **Montée de gamme :** Élise passe à Sonnet quand elle l'estime utile ou systématiquement pour certaines catégories (calculs, code, sécurité), et je peux le forcer. *(D97)*
+- **Budget :** alerte avant le plafond (vers 80 %). Une fois le plafond atteint, bascule sur un **modèle local de secours**, et Élise me prévient. *(D95, D98)*
+- **Abonnement Claude Pro :** il sert à la conception et au développement, pas au fonctionnement d'Élise. Anthropic demande d'utiliser une clé API pour les applications ; l'API est facturée à part. *(constat issu de la documentation officielle)*
+- **Offres gratuites d'autres fournisseurs** (Gemini, Groq, Mistral) : utilisables en complément ou en repli grâce à la couche d'abstraction, pas comme fondation (limites changeantes, conditions sur les données). *[proposition]*
+- **Données sensibles :** jamais envoyées au modèle distant ; traitées par le modèle local. *(D48)*
+
+Ordre de grandeur estimé (à mesurer) : Haiku pour la conversation, 2 à 3 $ par mois ; Sonnet pour une dizaine de tâches complexes par jour, 5 à 10 $ par mois. *[estimation de Claude, à vérifier en usage réel]*
+
+## 4. Voix
+
+- **Reconnaissance vocale :** locale, en continu, robuste à ma façon de parler. Les modèles de type Whisper ne sont pas conçus pour le flux continu : il faut ajouter un découpage, ou choisir un moteur adapté. *(D29, D91)*
+- **Écoute permanente :** un détecteur de parole local ne déclenche la transcription que quand quelqu'un parle. L'écoute permanente en cloud est exclue pour des raisons de coût. *(D14, D91)*
+- **Synthèse vocale :** locale. Candidats à écouter en français : CosyVoice 2 (flux continu natif), F5-TTS (clonage, poids non commerciaux, acceptable pour un projet personnel) et d'autres à identifier. Les voix cloud (ElevenLabs, Cartesia) servent de référence de comparaison. *(D91)*
+- **Exigences sur la voix :** féminine, posée, chaleureuse ; capable de **chuchoter** la nuit ; pouvant être coupée à tout moment. *(D38, D39)*
+- **Choix final par test d'écoute**, pas sur fiche technique. La voix est la dernière chose qu'on sacrifie. *(D65)*
+
+## 5. Ressources du PC
+
+RTX 5070 Ti (16 Go de VRAM), 32 Go de RAM, Windows 11. *(D74)*
+
+Répartition de la mémoire graphique à **mesurer** en phase de développement : reconnaissance vocale, synthèse vocale, identification de la voix et modèle local de secours doivent tenir ensemble, sans dégrader la latence. *[proposition]*
+
+## 6. Stockage
+
+- **Mémoire, contexte et journal des actions :** stockés sur le PC. *(D45, D48, D59)*
+- **Historique des souvenirs :** l'information actuelle et l'information passée sont distinguées. *(D59)*
+- **Agenda :** agenda standard externe, synchronisé avec la mémoire d'Élise. *(D87)* À vérifier : l'agenda ne doit pas contenir de données que je juge sensibles. *[proposition]*
+
+## 7. Objectifs de performance
+
+*[proposition : valeurs à valider par des tests d'usage réel]*
+
+| Mesure | Objectif proposé |
+|---|---|
+| Fin de ma phrase → début de la réponse vocale, demande simple | Moins d'une seconde |
+| Je commence à parler pendant qu'elle parle → elle se tait | Quasi immédiat (de l'ordre de quelques centaines de millisecondes) |
+| Demande qui demande de réfléchir | Elle me prévient en moins d'une seconde, puis continue en arrière-plan *(D61, D62)* |
+| Transcription | Fiable malgré hésitations, bégaiement et micro d'entrée de gamme *(D29)* |
+
+La V0 servira de point de comparaison : elle était trop lente et pas assez fluide. *(D28)*
+
+## 8. Technologies
+
+Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et une interface Tauri (à confirmer lors de l'audit). L'audit du chapitre 10 déterminera ce qui est conservé, refactorisé ou remplacé. *(D10)*
+
+## 9. Extensibilité
+
+- Changement de fournisseur de modèle sans reconstruction. *(D18)*
+- Ajout de connecteurs (domotique, nouvelles applications) sans toucher au cœur. *[proposition]*
+- Ajout d'un serveur (phase 2) et d'une machine à domicile (phase 3) sans refonte. *(D99)*
+- Interfaces séparables : écran dédié, lunettes, téléphone. *(D53)*
+
+## 10. Points ouverts
+
+| Point | Chapitre |
+|---|---|
+| Test de qualité de Haiku 5.5 sur mes vrais usages | 10 |
+| Test d'écoute des voix locales en français, avec chuchotement | 10 |
+| Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
+| Choix du moteur de reconnaissance vocale en flux continu | 10 |
+| Choix du modèle local de secours | 10 |
+| Protocole et matériel de domotique (lumière, hi-fi) | 06 |
+| Validation des objectifs de performance | 10 |

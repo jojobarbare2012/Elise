@@ -29,6 +29,7 @@ Style **JARVIS** : l'**anneau central animé**, qui réagit à la voix, et l'**a
 - Le **contexte** (projet en cours, calculs, tâches) me suit d'un appareil à l'autre, avec le moins de perte possible. *(D45)*
 - Quand je change d'appareil, Élise **se souvient du sujet** mais **n'initie pas la reprise** : c'est moi qui relance. *(D44)*
 - **Mode réduit :** quand mon PC est éteint ou hors de portée, Élise fonctionne en mode réduit (chat écrit, rappels, agenda). La voix complète reste liée au PC, car la reconnaissance et la synthèse vocales tournent en local pour des raisons de budget et de qualité. *(D92, qui remplace D46)*
+- **Phase 1 :** Élise vit chez moi, sur le PC. PC éteint, seul l'agenda standard fonctionne. La portabilité (chat à distance, usage au lycée) est une phase ultérieure que l'architecture doit permettre. *(D99)*
 - **Hébergement :** à terme, une machine chez moi allumée en permanence, qui redonne la voix partout ; en attendant, le PC porte la voix et du cloud léger est acceptable. Les données **sensibles ou privées restent sur ma machine**. *(D47, D48)*
 
 ## 5. Expérience quotidienne
