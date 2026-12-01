@@ -49,9 +49,10 @@ terminal, le niveau s'applique commande par commande.
 
 ## Choix techniques actés (chapitre 08)
 
-- **Modèle de langage** : Claude Haiku 5.5 pour la conversation (provisoire, à
-  valider par test), Sonnet 5.5 pour les tâches complexes, Opus seulement à la
-  demande. Accès par **clé API** (l'abonnement Claude Pro ne sert pas au
+- **Modèle de langage** : Claude Haiku 5.5 pour la conversation (effort bas,
+  réflexion adaptative, cache du prompt ; validé en phase 0), Sonnet 5.5 avec
+  réflexion pour les tâches complexes, Opus seulement à la demande. Ne pas
+  couper la réflexion pour gagner en vitesse. Accès par **clé API** (l'abonnement Claude Pro ne sert pas au
   fonctionnement d'Élise). Toujours derrière une **couche d'abstraction** : aucun
   appel direct à un fournisseur depuis le cœur.
 - **Budget** : quelques euros par mois, plafond 20 € (atelier compris), alerte à
@@ -78,9 +79,11 @@ terminal, le niveau s'applique commande par commande.
 architecture avant la fin de cette phase.
 
 - Audit de la V0 : **fait** (chapitre 10, section 2).
-- À faire : test d'écoute des voix locales en français, test de Haiku 5.5 sur
-  les vrais usages, test de l'atelier (Haiku contre Sonnet), mesure de la VRAM,
-  choix du moteur de reconnaissance en flux continu et du modèle de secours.
+- Test des modèles : **fait** (`phase0/test_modeles.py`, résultats dans
+  `phase0/resultats/`).
+- À faire : test d'écoute des voix locales en français, test de l'atelier
+  (Haiku contre Sonnet), mesure de la VRAM, choix du moteur de reconnaissance en
+  flux continu et du modèle de secours.
 
 Ensuite : **phase 1** conversation vocale rapide et fluide, **phase 2** mémoire,
 **phase 3** actions de base (applications, agenda, tâches). Détail et critères
