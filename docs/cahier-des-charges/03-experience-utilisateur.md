@@ -48,7 +48,6 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 | Une urgence peut-elle l'autoriser à parler ou écrire pendant un cours ? Alerte écrite discrète ? | 05 |
 | Contenu et organisation du HUD complet | 03 (à reprendre) |
 | L'animation du logo change-t-elle selon l'état d'Élise (écoute, réflexion, parole) ? | 03 (à reprendre) |
-| Budget : l'atelier utilise Opus 5.5 | 08 |
 | Interface séparable de l'application pour un écran dédié (contrainte d'architecture) | 07, 08 |
 | Affichage des plans 3D : exigence ou option, selon les lunettes | 06 |
 | Que fait Élise si une donnée sensible lui est nécessaire alors que ma machine est injoignable ? | 08, 09 |

@@ -1,6 +1,6 @@
 # 08 — Architecture technique
 
-> **Statut : brouillon v1, à valider.** Décisions D91 à D99 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> **Statut : brouillon v1, à valider.** Décisions D91 à D99, D120 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
@@ -28,6 +28,7 @@
 - **Abonnement Claude Pro :** il sert à la conception et au développement, pas au fonctionnement d'Élise. Anthropic demande d'utiliser une clé API pour les applications ; l'API est facturée à part. *(constat issu de la documentation officielle)*
 - **Offres gratuites d'autres fournisseurs** (Gemini, Groq, Mistral) : utilisables en complément ou en repli grâce à la couche d'abstraction, pas comme fondation (limites changeantes, conditions sur les données). *[proposition]*
 - **Données sensibles :** jamais envoyées au modèle distant ; traitées par le modèle local. *(D48)*
+- **Atelier :** même enveloppe budgétaire que le reste d'Élise, alerte commune. Sonnet par défaut, Haiku là où il suffit, Opus seulement à la demande. *(D120)* Répartition proposée, à confirmer par test : Haiku pour les cartes ciblées (extraction depuis un cours fourni, forme vérifiée par le code) ; Sonnet pour la transcription de cours, les QCM et la relecture, où une erreur serait apprise. *[proposition]*
 
 Ordre de grandeur estimé (à mesurer) : Haiku pour la conversation, 2 à 3 $ par mois ; Sonnet pour une dizaine de tâches complexes par jour, 5 à 10 $ par mois. *[estimation de Claude, à vérifier en usage réel]*
 
@@ -80,6 +81,7 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 | Point | Chapitre |
 |---|---|
 | Test de qualité de Haiku 5.5 sur mes vrais usages | 10 |
+| Test de l'atelier : cartes et QCM avec Haiku et Sonnet sur un vrai chapitre | 10 |
 | Test d'écoute des voix locales en français, avec chuchotement | 10 |
 | Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
 | Choix du moteur de reconnaissance vocale en flux continu | 10 |

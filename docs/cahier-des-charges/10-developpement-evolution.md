@@ -74,6 +74,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - Audit de la V0 (section 2). *(D10)*
 - **Test d'écoute** des voix locales en français, chuchotement compris. *(D65, D91)*
 - **Test de Haiku 5.5** sur mes vrais usages : journée type, calcul du lance-toile, désaccord argumenté, séance d'exercices. *(D93)*
+- **Test de l'atelier** : cartes et QCM générés avec Haiku et Sonnet sur un vrai chapitre, comparés. *(D120)*
 - **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble. *(D74)*
 - Choix du moteur de reconnaissance vocale en flux continu et du modèle local de secours.
 
