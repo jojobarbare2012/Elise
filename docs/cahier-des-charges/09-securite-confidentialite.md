@@ -1,6 +1,6 @@
 # 09 — Sécurité et confidentialité
 
-> **Statut : brouillon v1, à valider.** Décisions D100 à D109 issues de la discussion de cadrage, plus les règles de sécurité des chapitres précédents.
+> **Statut : brouillon v1, à valider.** Décisions D100 à D109, D119 issues de la discussion de cadrage, plus les règles de sécurité des chapitres précédents.
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
 
 ## 1. Règles fondamentales
@@ -17,6 +17,7 @@ Ces règles priment sur toute autre instruction, y compris une demande formulée
 
 - **Sont sensibles :** santé, finances, mots de passe, conversations privées. *(D104)*
 - **Santé :** ce qui touche à ma santé personnelle (y compris mon état de fatigue ou de stress) reste en local ; les connaissances générales (biologie, conception de prothèses) peuvent passer par le modèle distant. *(D108)*
+- **Agenda :** hébergé chez Google. Pour un rendez-vous sensible, Élise écrit un titre neutre et garde le détail en local. *(D118, D119)*
 - **Mots de passe :** jamais retenus, même en local. S'ils sont dictés, ils servent sur le moment puis sont oubliés. *(D107)*
 - **Tri en amont :** Élise repère les données sensibles **en local, avant** tout appel au modèle distant. *(chapitre 07, règle 2)*
 
