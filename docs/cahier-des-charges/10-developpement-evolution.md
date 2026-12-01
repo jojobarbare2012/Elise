@@ -9,7 +9,7 @@ On ne développe pas à tâtons : chaque phase a un objectif, un périmètre et 
 
 ## 2. Audit de la V0
 
-> Réalisé le 2026-12-01 sur la branche `main` (dernier commit du 2026-11-20), supposée identique à `D:/EliseV0`. Lecture seule : aucun fichier de la V0 n'a été modifié. La branche de l'atelier (`claude/dreamy-lamport-gmfx1e`) n'est pas couverte.
+> Réalisé le 2026-12-01 sur la branche `main` (dernier commit du 2026-11-20), supposée identique à `D:/EliseV0`. Lecture seule : aucun fichier de la V0 n'a été modifié. La V0 n'a pas évolué depuis cette date (confirmé). La branche de l'atelier (`claude/dreamy-lamport-gmfx1e`) n'est pas auditée en détail : seul son README a été lu.
 
 ### 2.1 Constat général
 
