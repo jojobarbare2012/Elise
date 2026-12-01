@@ -1,7 +1,7 @@
 # 10 — Développement et évolution
 
-> **Statut : brouillon v1, à valider.** Décision D110 et phase 0 validée par l'utilisateur. Audit de la V0 réalisé (section 2).
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
+> **Statut : v1 validée le 2026-12-01.** Décision D110 et phase 0 validée par l'utilisateur. Audit de la V0 réalisé (section 2).
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur.
 
 ## 1. Principe
 
@@ -63,7 +63,7 @@ Autres limites structurelles : une seule réponse à la fois (verrou unique, inc
 
 ### 2.4 Conséquence pour la phase 1
 
-La phase 1 n'est **pas une réécriture complète**. Elle porte sur la chaîne vocale (reconnaissance, synthèse, boucle d'écoute, interruption) et sur le branchement du nouveau modèle. La mémoire, la personnalité, les outils et le découpage pour la voix sont réutilisés. *[proposition]*
+La phase 1 n'est **pas une réécriture complète**. Elle porte sur la chaîne vocale (reconnaissance, synthèse, boucle d'écoute, interruption) et sur le branchement du nouveau modèle. La mémoire, la personnalité, les outils et le découpage pour la voix sont réutilisés. *(validé, D127)*
 
 ## 3. Phases de développement
 
@@ -75,7 +75,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - **Test d'écoute** des voix locales en français, chuchotement compris. *(D65, D91)*
 - **Test de Haiku 5.5** sur mes vrais usages : journée type, calcul du lance-toile, désaccord argumenté, séance d'exercices. *(D93)*
 - **Test de l'atelier** : cartes et QCM générés avec Haiku et Sonnet sur un vrai chapitre, comparés. *(D120)*
-- **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble. *(D74)*
+- **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble, avec un **plafond qui laisse de la marge** pour mes propres usages. *(D74, D128)*
 - Choix du moteur de reconnaissance vocale en flux continu et du modèle local de secours.
 
 **Validation :** une voix choisie à l'écoute, un modèle de conversation validé, une répartition de la VRAM mesurée, l'audit rédigé.
@@ -97,7 +97,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - Transcription temporaire, compaction locale et résumés de session.
 - Actualisation, historique, cas ambigus, oubli sur demande.
 
-**Validation :** Élise se souvient de moi d'un jour à l'autre, corrige une information contredite, oublie sur demande. *[proposition]*
+**Validation :** Élise se souvient de moi d'un jour à l'autre, corrige une information contredite, oublie sur demande. *(validé, D127)*
 
 ### Phase 3 — Actions de base *(D110)*
 
@@ -105,9 +105,9 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - Gérer un agenda standard synchronisé : lire, créer, modifier des rendez-vous et des tâches.
 - Garde-fous (niveaux A, B, C) et journal d'annulation.
 
-**Validation :** le brief du matin fonctionne ; un rendez-vous ajouté à la voix apparaît dans l'agenda du téléphone. *[proposition]*
+**Validation :** le brief du matin fonctionne ; un rendez-vous ajouté à la voix apparaît dans l'agenda du téléphone. *(validé, D127)*
 
-### Phases suivantes *[proposition, ordre à discuter]*
+### Phases suivantes *(ordre validé, D127)*
 
 - Domotique : lumière et hi-fi. *(D88)*
 - Contrôle étendu du PC : navigateur, VS Code, terminal. *(D81)*
@@ -119,13 +119,13 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 
 ## 4. Critères de validation transverses
 
-- **Journée type** du chapitre 01 : critère final de réussite. *[proposition]*
+- **Journée type** du chapitre 01 : critère final de réussite. *(validé, D127)*
 - **Liste de mes rendez-vous importants types**, comme cas de test pour la détection d'urgence. *(chapitre 05)*
 - **Coût mensuel réel** mesuré : quelques euros, plafond 20 €. *(D96)*
 
 ## 5. Tests
 
-*[proposition]* Chaque phase arrive avec ses tests automatiques, et les comportements de personnalité sont vérifiés sur un jeu d'exemples (désaccord, pédagogie, humour dosé) rejoué après chaque modification importante.
+*(validé, D127)* Chaque phase arrive avec ses tests automatiques, et les comportements de personnalité sont vérifiés sur un jeu d'exemples (désaccord, pédagogie, humour dosé) rejoué après chaque modification importante.
 
 ## 6. Points ouverts
 

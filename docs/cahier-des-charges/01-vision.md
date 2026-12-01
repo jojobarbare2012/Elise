@@ -1,7 +1,7 @@
 # 01 — Présentation et vision du projet
 
-> **Statut : brouillon v1, à valider.** Rédigé à partir de la discussion de cadrage.
-> Les décisions (D1 à D21) viennent de l'utilisateur. Les passages marqués *[proposition]* sont des formulations ajoutées par Claude, à confirmer ou à supprimer.
+> **Statut : v1 validée le 2026-12-01.** Rédigé à partir de la discussion de cadrage.
+> Les décisions (D1 à D21) viennent de l'utilisateur. Les passages marqués *(validé, D127)* sont des formulations ajoutées par Claude, à confirmer ou à supprimer.
 
 ## 1. Origine
 
@@ -43,7 +43,7 @@ Les lunettes ne sont pas qu'une interface du quotidien : c'est un **outil de tra
 
 Je me réveille. Élise me dit bonjour et me résume ma journée : rendez-vous, tâches prévues. Je vais en cours avec mes lunettes connectées ; elle reste silencieuse sauf urgence ou si je lui parle. Le soir, je commence une session de travail à l'établi : nous concevons un prototype de lance-toile. Elle m'aide en calculant et en détectant mes erreurs ; je lui montre des objets en 3D grâce aux lunettes. Un ami passe : je dis « Mute », elle se tait mais reste à l'écoute pour les urgences, jusqu'à ce que je la rappelle. Il repart, je vais me coucher, elle reste silencieuse sauf urgence. *(D11, D13)*
 
-*Ce scénario sert de critère : si une décision de conception le rend impossible, elle est à revoir.* *[proposition]*
+*Ce scénario sert de critère : si une décision de conception le rend impossible, elle est à revoir.* *(validé, D127)*
 
 ## 7. Points ouverts (renvoyés aux chapitres suivants)
 

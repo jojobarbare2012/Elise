@@ -1,7 +1,7 @@
 # 08 — Architecture technique
 
-> **Statut : brouillon v1, à valider.** Décisions D91 à D99, D120 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
+> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
 
@@ -26,11 +26,11 @@
 - **Montée de gamme :** Élise passe à Sonnet quand elle l'estime utile ou systématiquement pour certaines catégories (calculs, code, sécurité), et je peux le forcer. *(D97)*
 - **Budget :** alerte avant le plafond (vers 80 %). Une fois le plafond atteint, bascule sur un **modèle local de secours**, et Élise me prévient. *(D95, D98)*
 - **Abonnement Claude Pro :** il sert à la conception et au développement, pas au fonctionnement d'Élise. Anthropic demande d'utiliser une clé API pour les applications ; l'API est facturée à part. *(constat issu de la documentation officielle)*
-- **Offres gratuites d'autres fournisseurs** (Gemini, Groq, Mistral) : utilisables en complément ou en repli grâce à la couche d'abstraction, pas comme fondation (limites changeantes, conditions sur les données). *[proposition]*
+- **Offres gratuites d'autres fournisseurs** (Gemini, Groq, Mistral) : utilisables en complément ou en repli grâce à la couche d'abstraction, pas comme fondation (limites changeantes, conditions sur les données). *(validé, D127)*
 - **Données sensibles :** jamais envoyées au modèle distant ; traitées par le modèle local. *(D48)*
-- **Atelier :** même enveloppe budgétaire que le reste d'Élise, alerte commune. Sonnet par défaut, Haiku là où il suffit, Opus seulement à la demande. *(D120)* Répartition proposée, à confirmer par test : Haiku pour les cartes ciblées (extraction depuis un cours fourni, forme vérifiée par le code) ; Sonnet pour la transcription de cours, les QCM et la relecture, où une erreur serait apprise. *[proposition]*
+- **Atelier :** même enveloppe budgétaire que le reste d'Élise, alerte commune. Sonnet par défaut, Haiku là où il suffit, Opus seulement à la demande. *(D120)* Répartition proposée, à confirmer par test : Haiku pour les cartes ciblées (extraction depuis un cours fourni, forme vérifiée par le code) ; Sonnet pour la transcription de cours, les QCM et la relecture, où une erreur serait apprise. *(validé, D127)*
 
-Ordre de grandeur estimé (à mesurer) : Haiku pour la conversation, 2 à 3 $ par mois ; Sonnet pour une dizaine de tâches complexes par jour, 5 à 10 $ par mois. *[estimation de Claude, à vérifier en usage réel]*
+Ordre de grandeur estimé (à mesurer) : Haiku pour la conversation, 2 à 3 $ par mois ; Sonnet pour une dizaine de tâches complexes par jour, 5 à 10 $ par mois. *(estimation, à mesurer en usage réel)*
 
 ## 4. Voix
 
@@ -44,7 +44,9 @@ Ordre de grandeur estimé (à mesurer) : Haiku pour la conversation, 2 à 3 $ pa
 
 RTX 5070 Ti (16 Go de VRAM), 32 Go de RAM, Windows 11. *(D74)*
 
-Répartition de la mémoire graphique à **mesurer** en phase de développement : reconnaissance vocale, synthèse vocale, identification de la voix et modèle local de secours doivent tenir ensemble, sans dégrader la latence. *[proposition]*
+**Ne pas saturer la VRAM en permanence :** il doit me rester de la marge pour utiliser mon PC (jeux, 3D, etc.). *(D128)* Pistes : charger les composants lourds seulement quand ils servent et les décharger après inactivité (la V0 le fait déjà pour certains modèles), et fixer un plafond de VRAM pour Élise, mesuré en phase 0.
+
+Répartition de la mémoire graphique à **mesurer** en phase de développement : reconnaissance vocale, synthèse vocale, identification de la voix et modèle local de secours doivent tenir ensemble, sans dégrader la latence. *(validé, D127)*
 
 ## 6. Stockage
 
@@ -54,7 +56,7 @@ Répartition de la mémoire graphique à **mesurer** en phase de développement 
 
 ## 7. Objectifs de performance
 
-*[proposition : valeurs à valider par des tests d'usage réel]*
+*(validé, D127)*
 
 | Mesure | Objectif proposé |
 |---|---|
@@ -72,7 +74,7 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 ## 9. Extensibilité
 
 - Changement de fournisseur de modèle sans reconstruction. *(D18)*
-- Ajout de connecteurs (domotique, nouvelles applications) sans toucher au cœur. *[proposition]*
+- Ajout de connecteurs (domotique, nouvelles applications) sans toucher au cœur. *(validé, D127)*
 - Ajout d'un serveur (phase 2) et d'une machine à domicile (phase 3) sans refonte. *(D99)*
 - Interfaces séparables : écran dédié, lunettes, téléphone. *(D53)*
 

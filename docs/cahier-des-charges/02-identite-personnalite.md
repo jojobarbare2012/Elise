@@ -1,7 +1,7 @@
 # 02 — Identité et personnalité
 
-> **Statut : brouillon v1, à valider.** Décisions D22 à D39 issues de la discussion de cadrage.
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
+> **Statut : v1 validée le 2026-12-01.** Décisions D22 à D39 issues de la discussion de cadrage.
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur.
 
 ## 1. Identité
 
@@ -29,7 +29,7 @@ La personnalité ne se réduit pas à un prompt système. Elle est définie par 
 
 Féminine, **posée et chaleureuse**. Constante, avec de légères variations ; elle **chuchote la nuit**. *(D38, D39)*
 
-*« Posée » désigne le timbre et le rythme, pas le temps de réponse.* *[proposition]*
+*« Posée » désigne le timbre et le rythme, pas le temps de réponse.* *(validé, D127)*
 
 ## 5. Relation dans les moments difficiles
 

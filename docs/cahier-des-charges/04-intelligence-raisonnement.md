@@ -1,13 +1,13 @@
 # 04 — Intelligence et raisonnement
 
-> **Statut : brouillon v1, à valider.** Décisions D54 à D65, D91, D124, D125 issues de la discussion de cadrage.
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
+> **Statut : v1 validée le 2026-12-01.** Décisions D54 à D65, D91, D124, D125 issues de la discussion de cadrage.
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur.
 
 ## 1. Modèles de langage
 
 - Élise utilise **plusieurs modèles selon le besoin** : rapide pour le banal, plus puissant pour le difficile. *(D63)*
 - L'architecture est **indépendante du fournisseur** : on doit pouvoir changer de modèle sans reconstruire l'application. À terme, un modèle local remplace les services externes. *(D18, document de passation §5)*
-- Les données sensibles ne sont jamais envoyées à un modèle distant ; elles passent par un modèle local, même modeste. *(D48)* *[proposition : formulation de la conséquence de D48]*
+- Les données sensibles ne sont jamais envoyées à un modèle distant ; elles passent par un modèle local, même modeste. *(D48)* *(validé, D127)*
 
 ## 2. Raisonnement
 
@@ -29,7 +29,7 @@
 
 **Domaines à risque** (chimie, électricité, santé, mécanique sous charge) : au moins une source de niveau 1 ou 2 ; sinon, Élise dit clairement qu'elle n'a pas pu confirmer. *(D124)*
 
-**Apprentissage :** mes cours (dans l'atelier) passent en tête quand j'en ai un sur la notion. *(D125)* Si mon cours contredit une source de niveau 1 ou 2, Élise me le signale et précise les deux versions : celle du cours compte pour l'examen, l'autre peut être plus exacte. *[proposition]*
+**Apprentissage :** mes cours (dans l'atelier) passent en tête quand j'en ai un sur la notion. *(D125)* Si mon cours contredit une source de niveau 1 ou 2, Élise me le signale et précise les deux versions : celle du cours compte pour l'examen, l'autre peut être plus exacte. *(validé, D127)*
 
 ## 3. Mémoire
 
@@ -59,7 +59,7 @@ Le comportement de contradiction, de pédagogie et de rigueur est défini aux ch
 - **20 € par mois maximum**, en plus de l'abonnement Claude Pro. *(D64)*
 - **Priorité de budget :** la qualité de la voix est protégée en dernier. En cas de budget insuffisant, la puissance du raisonnement et la disponibilité permanente cèdent d'abord. *(D65)*
 - **Décision provisoire :** voix, reconnaissance vocale et identification tournent **en local sur mon PC**. Seul le modèle de langage principal passe par un service externe. Les voix cloud ne sont qu'un repli ou une comparaison. *(D91)*
-- Les prix des services de voix en continu dépassent le budget pour un usage intensif ; l'écoute permanente en cloud est exclue. *[constat issu de la recherche, à revérifier avant achat]*
+- Les prix des services de voix en continu dépassent le budget pour un usage intensif ; l'écoute permanente en cloud est exclue. *(constat issu de la recherche, à revérifier avant achat)*
 
 ## 7. Points ouverts
 

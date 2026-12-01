@@ -1,7 +1,7 @@
 # 03 — Expérience utilisateur
 
-> **Statut : brouillon v1, à valider.** Décisions D40 à D53, D92, D111 à D115, D126 issues de la discussion de cadrage.
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
+> **Statut : v1 validée le 2026-12-01.** Décisions D40 à D53, D92, D111 à D115, D126 issues de la discussion de cadrage.
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur.
 
 ## 1. Principe général
 
@@ -26,7 +26,7 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 - **Élément central :** le **logo d'Élise retravaillé** (deux hexagones imbriqués encadrés de traits courbes), avec une **petite animation cyclique**. Pas d'anneau façon réacteur. *(D113, D115, qui remplace l'anneau de D51)*
 - **L'animation reflète l'état d'Élise** : respiration lente au repos, réaction à ma voix quand elle écoute, pulsation plus rapide quand elle réfléchit, synchronisation avec sa voix quand elle parle, atténuation en mode muet. Un coup d'œil sur l'icône suffit à savoir où elle en est. *(D126)*
 - **Application unique :** Élise a une seule application visuelle, l'endroit où elle m'affiche des choses. **L'atelier en est une partie**, pilotée par Élise comme un de ses modules ; son **architecture modulaire** sert de base. *(D112, D114)*
-- La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *[proposition]*
+- La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *(validé, D127)*
 
 ## 4. Continuité entre appareils
 
@@ -40,7 +40,7 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 
 - **En cours :** Élise se tait, sauf si je le lui demande explicitement ou en cas d'urgence, où elle me parle dans les écouteurs ou les lunettes. *(D50, D123)*
 - **Le reste de la journée :** les règles d'initiative et de silence du chapitre 01 s'appliquent (urgence, activité, heure).
-- **Cas de référence :** la journée type du chapitre 01 reste le critère de validation. *[proposition]*
+- **Cas de référence :** la journée type du chapitre 01 reste le critère de validation. *(validé, D127)*
 
 ## 6. Points ouverts
 

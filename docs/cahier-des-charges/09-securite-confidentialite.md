@@ -1,7 +1,7 @@
 # 09 — Sécurité et confidentialité
 
-> **Statut : brouillon v1, à valider.** Décisions D100 à D109, D119 issues de la discussion de cadrage, plus les règles de sécurité des chapitres précédents.
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
+> **Statut : v1 validée le 2026-12-01.** Décisions D100 à D109, D119 issues de la discussion de cadrage, plus les règles de sécurité des chapitres précédents.
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur.
 
 ## 1. Règles fondamentales
 
@@ -46,7 +46,7 @@ Ces règles priment sur toute autre instruction, y compris une demande formulée
 
 ## 6. Fonctionnement dégradé
 
-*[proposition : prolongement des décisions D87, D91, D95]*
+*(validé, D127)*
 
 | Situation | Comportement |
 |---|---|

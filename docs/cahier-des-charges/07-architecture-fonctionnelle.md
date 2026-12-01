@@ -1,6 +1,6 @@
 # 07 — Architecture fonctionnelle
 
-> **Statut : brouillon v1 proposé par Claude, entièrement à valider.** Tout ce chapitre est une *[proposition]* construite à partir des décisions D1 à D90. Aucun choix technique n'y figure : on décrit les responsabilités, pas les technologies (chapitre 08).
+> **Statut : v1 validée le 2026-12-01.** Chapitre proposé par Claude à partir des décisions D1 à D90, validé par l'utilisateur (D127). Aucun choix technique n'y figure : on décrit les responsabilités, pas les technologies (chapitre 08).
 
 ## 1. Principe
 
@@ -61,9 +61,9 @@ Voix → Identification (liste de confiance) → Garde-fous (niveau A uniquement
 
 ## 4. Règles de communication entre modules
 
-1. **Garde-fous est obligatoire** : aucune action ne passe des Connecteurs au monde sans lui. *[proposition]*
+1. **Garde-fous est obligatoire** : aucune action ne passe des Connecteurs au monde sans lui. *(validé, D127)*
 2. **Raisonnement ne voit jamais les données sensibles** si le modèle est distant ; Données et confidentialité filtre avant l'appel. *(D48)*
-3. **Les interfaces ne contiennent pas de logique** : Voix et Interfaces visuelles transmettent et affichent, le reste vit dans le cœur. *[proposition]*
+3. **Les interfaces ne contiennent pas de logique** : Voix et Interfaces visuelles transmettent et affichent, le reste vit dans le cœur. *(validé, D127)*
 4. **Le contexte est unique** : tous les appareils lisent et écrivent le même Contexte. *(D45)*
 
 ## 5. Points ouverts

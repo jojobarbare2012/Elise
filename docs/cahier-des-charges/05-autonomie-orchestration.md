@@ -1,7 +1,7 @@
 # 05 — Autonomie et orchestration
 
-> **Statut : brouillon v1, à valider.** Décisions D66 à D73, D121 à D123 issues de la discussion de cadrage, plus les décisions antérieures qui s'y rattachent (D7 à D9, D14, D15, D20, D21, D50, D62).
-> Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
+> **Statut : v1 validée le 2026-12-01.** Décisions D66 à D73, D121 à D123 issues de la discussion de cadrage, plus les décisions antérieures qui s'y rattachent (D7 à D9, D14, D15, D20, D21, D50, D62).
+> Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur.
 
 ## 1. Principe
 
@@ -20,7 +20,7 @@
 **Critère :** le niveau monte avec l'**irréversibilité** de l'action et avec son **effet vers l'extérieur** (ce qui sort de ma machine ou touche d'autres personnes). *(D68)*
 
 **Exigences qui en découlent :**
-- **Journal et annulation.** Le niveau B n'est acceptable que si Élise tient un journal de ses actions et peut les annuler. Sans cela, l'action passe au niveau C. *[proposition]*
+- **Journal et annulation.** Le niveau B n'est acceptable que si Élise tient un journal de ses actions et peut les annuler. Sans cela, l'action passe au niveau C. *(validé, D127)*
 - **Auto-modification verrouillée.** Élise ne modifie jamais son propre code sans mon accord (C). *(D67)*
 
 ## 3. Initiative
@@ -28,7 +28,7 @@
 - Élise prend des initiatives utiles : signaler une erreur sur un projet, rappeler un rendez-vous. *(D7, D8)*
 - De sa propre initiative, elle **prépare** une solution **sans l'appliquer** et me l'expose. Appliquer reste soumis à mon accord, sauf pour les niveaux A et B. *(D72)*
 - Sa discrétion dépend de mon **mode de travail** : quand je **produis** (je code), elle signale les erreurs ; quand je **m'entraîne** (exercices de maths), elle se tait pour me laisser chercher. *(D73, D22)*
-- Elle détermine mon mode de travail comme pour l'importance d'un rendez-vous : je peux le déclarer (« je fais des exos »), elle le déduit sinon, et je corrige. *[proposition]*
+- Elle détermine mon mode de travail comme pour l'importance d'un rendez-vous : je peux le déclarer (« je fais des exos »), elle le déduit sinon, et je corrige. *(validé, D127)*
 
 ## 4. Interruptions et urgences
 
