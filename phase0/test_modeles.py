@@ -11,10 +11,11 @@ Lancement, depuis la racine du projet :
     set ANTHROPIC_API_KEY=sk-ant-...        (Windows, ou la clé de atelier/.env)
     python -m phase0.test_modeles                 # passage 1 : Haiku contre Sonnet
     python -m phase0.test_modeles --passage 2     # passage 2 : Haiku amélioré (cache, exemples, sans réflexion)
+    python -m phase0.test_modeles --passage 3     # passage 3 : Sonnet sans réflexion (cache, exemples)
 
     python -m phase0.test_modeles --simulation   # vérifie la mécanique sans appeler l'API
 
-Coût constaté : passage 1 environ 0,15 $ ; passage 2 moins d'un centime.
+Coût constaté : passage 1 environ 0,15 $ ; passage 2 moins d'un centime ; passage 3 estimé à 0,10 $.
 Rien n'est envoyé ailleurs qu'à api.anthropic.com ; la clé n'est jamais affichée.
 """
 
@@ -40,6 +41,13 @@ PRIX = {
     "claude-sonnet-5-5": (2.00, 10.00),
 }
 
+# Relecture du cache, en dollars par million de tokens (Sonnet 5.5 : 0,10 $ ;
+# Haiku 5.5 : 0,1 fois le prix d'entrée, faute de tarif publié dans nos sources).
+PRIX_CACHE_LU = {
+    "claude-haiku-5-5": 0.01,
+    "claude-sonnet-5-5": 0.10,
+}
+
 # Configurations comparées par passage.
 # Passage 1 : Haiku tel qu'il servirait pour la conversation (effort bas), contre
 # Sonnet tel qu'il servirait pour les tâches complexes.
@@ -59,6 +67,15 @@ PASSAGES = {
         {
             "nom": "Haiku 5.5 low + cache + exemples, sans réflexion",
             "modele": "claude-haiku-5-5", "effort": "low",
+            "cache": True, "exemples": True, "sans_reflexion": True,
+        },
+    ],
+    # Passage 3 : Sonnet, meilleur en qualité au passage 1, sans réflexion
+    # (« between_tools », seul réglage sans réflexion accepté par Sonnet 5.5).
+    3: [
+        {
+            "nom": "Sonnet 5.5 low + cache + exemples, sans réflexion",
+            "modele": "claude-sonnet-5-5", "effort": "low",
             "cache": True, "exemples": True, "sans_reflexion": True,
         },
     ],
@@ -388,12 +405,12 @@ SCENARIOS_VARIANTES = [
 def cout_dollars(modele, usage):
     prix_entree, prix_sortie = PRIX[modele]
     entree = (
-        (usage.get("input_tokens") or 0)
-        + (usage.get("cache_creation_input_tokens") or 0) * 1.25
-        + (usage.get("cache_read_input_tokens") or 0) * 0.1
+        (usage.get("input_tokens") or 0) * prix_entree
+        + (usage.get("cache_creation_input_tokens") or 0) * prix_entree * 1.25
+        + (usage.get("cache_read_input_tokens") or 0) * PRIX_CACHE_LU[modele]
     )
-    sortie = usage.get("output_tokens") or 0
-    return (entree * prix_entree + sortie * prix_sortie) / 1_000_000
+    sortie = (usage.get("output_tokens") or 0) * prix_sortie
+    return (entree + sortie) / 1_000_000
 
 
 def appeler(client, configuration, messages):
@@ -416,8 +433,14 @@ def appeler(client, configuration, messages):
     )
 
     if configuration.get("sans_reflexion"):
-        # Autorisé sur Haiku 5.5 à effort high ou inférieur.
-        parametres["thinking"] = {"type": "disabled"}
+        # Haiku 5.5 : « disabled » (effort high ou inférieur).
+        # Sonnet 5.5 : « disabled » est refusé ; « between_tools » coupe la réflexion,
+        # sans aucun autre champ, à effort high ou inférieur. En cas de repli sur
+        # Sonnet 5, le serveur passe lui-même en « disabled ».
+        if configuration["modele"] == "claude-sonnet-5-5":
+            parametres["thinking"] = {"type": "between_tools"}
+        else:
+            parametres["thinking"] = {"type": "disabled"}
 
     def ouvrir_flux():
         if configuration["modele"] == "claude-sonnet-5-5":
@@ -505,7 +528,8 @@ def jouer_scenario(client, configuration, scenario):
 
             historique.append({"role": "user", "content": resultats})
 
-        reponses.append("".join(texte_tour).strip() or "*(aucun texte)*")
+        # Un espace entre les textes de tours successifs (avant et après un outil).
+        reponses.append(" ".join(morceau.strip() for morceau in texte_tour if morceau.strip()) or "*(aucun texte)*")
 
     return {
         "reponses": reponses,
@@ -615,6 +639,7 @@ def main():
     arguments = analyseur.parse_args()
 
     configurations = PASSAGES[arguments.passage]
+    # Les variantes nouvelles sont jouées à partir du passage 2.
     scenarios = SCENARIOS + (SCENARIOS_VARIANTES if arguments.passage >= 2 else [])
 
     client = None
