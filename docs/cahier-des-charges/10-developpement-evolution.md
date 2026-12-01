@@ -73,7 +73,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 
 - Audit de la V0 (section 2). *(D10)*
 - **Test d'écoute** des voix locales en français, chuchotement compris. *(D65, D91)*
-- **Test de Haiku 5.5** sur mes vrais usages : journée type, calcul du lance-toile, désaccord argumenté, séance d'exercices. *(D93)*
+- ~~**Test de Haiku 5.5** sur mes vrais usages~~ : **fait** le 2026-12-01, trois passages, configuration validée (D130). Script : `phase0/test_modeles.py` ; résultats : `phase0/resultats/`.
 - **Test de l'atelier** : cartes et QCM générés avec Haiku et Sonnet sur un vrai chapitre, comparés. *(D120)*
 - **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble, avec un **plafond qui laisse de la marge** pour mes propres usages. *(D74, D128)*
 - Choix du moteur de reconnaissance vocale en flux continu et du modèle local de secours.
@@ -85,7 +85,8 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - Écoute permanente avec détection de parole locale.
 - Transcription en flux continu, robuste à ma façon de parler.
 - Réponse vocale en flux continu, coupable à tout moment.
-- Modèle de conversation par défaut et montée de gamme vers Sonnet.
+- Modèle de conversation par défaut et montée de gamme vers Sonnet, selon la configuration validée (D130).
+- Prompt : personnalité de la V0, compléments du cahier des charges, exemples validés en phase 0, plus trois corrections : répondre directement à une question directe, ne pas lire ses étapes internes, ne pas prétendre avoir attendu entre deux conversations. *(D130)*
 - Personnalité (chapitre 02) et mode muet.
 - Alerte budgétaire et modèle de secours.
 

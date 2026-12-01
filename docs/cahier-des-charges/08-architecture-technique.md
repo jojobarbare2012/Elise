@@ -1,6 +1,6 @@
 # 08 — Architecture technique
 
-> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128, D129 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D130 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
 > Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
@@ -21,8 +21,10 @@
 
 ## 3. Modèles de langage
 
-- **Conversation par défaut :** Claude **Haiku 5.5** ou un équivalent économique. *Provisoire, sous réserve de test sur mes vrais usages.* *(D93)*
-- **Tâches complexes :** Claude **Sonnet 5.5**. Opus n'est pas utilisé par défaut. *(D94)*
+- **Conversation par défaut :** Claude **Haiku 5.5**, effort bas, **réflexion adaptative**, **cache du prompt** et **exemples** de comportement dans le prompt. *Validé par les tests de phase 0 (31/32, environ 0,0003 $ par échange ; voir `phase0/resultats/analyse_2026-12-01.md`).* *(D93, D130)*
+- **Ne pas couper la réflexion** pour gagner en vitesse : sans réflexion, Haiku comme Sonnet appliquent mal les règles (refus de répondre à une question directe, étapes internes lues à voix haute, fausses certitudes). *(D130)*
+- **Latence :** en conversation simple, le premier mot de Haiku arrive vers 0,5 s. Les commandes (l'action s'exécute avant la confirmation) et les questions de fond dépassent la seconde : à traiter côté voix et interface (animation du logo, phrase d'attente), et Élise prévient quand elle réfléchit (D61). *(D130)*
+- **Tâches complexes :** Claude **Sonnet 5.5 avec réflexion** (24/24 aux tests de phase 0). Opus n'est pas utilisé par défaut. *(D94, D130)*
 - **Montée de gamme :** Élise passe à Sonnet quand elle l'estime utile ou systématiquement pour certaines catégories (calculs, code, sécurité), et je peux le forcer. *(D97)*
 - **Budget :** alerte avant le plafond (vers 80 %). Une fois le plafond atteint, bascule sur un **modèle local de secours**, et Élise me prévient. *(D95, D98)*
 - **Abonnement Claude Pro :** il sert à la conception et au développement, pas au fonctionnement d'Élise. Anthropic demande d'utiliser une clé API pour les applications ; l'API est facturée à part. *(constat issu de la documentation officielle)*
@@ -30,7 +32,7 @@
 - **Données sensibles :** jamais envoyées au modèle distant ; traitées par le modèle local. *(D48)*
 - **Atelier :** même enveloppe budgétaire que le reste d'Élise, alerte commune. Sonnet par défaut, Haiku là où il suffit, Opus seulement à la demande. *(D120)* Répartition proposée, à confirmer par test : Haiku pour les cartes ciblées (extraction depuis un cours fourni, forme vérifiée par le code) ; Sonnet pour la transcription de cours, les QCM et la relecture, où une erreur serait apprise. *(validé, D127)*
 
-Ordre de grandeur estimé (à mesurer) : Haiku pour la conversation, 2 à 3 $ par mois ; Sonnet pour une dizaine de tâches complexes par jour, 5 à 10 $ par mois. *(estimation, à mesurer en usage réel)*
+Coûts mesurés en phase 0 : environ 0,0003 $ par échange avec Haiku (cache compris) et 0,011 $ par tâche avec Sonnet. Pour 200 échanges et une dizaine de tâches complexes par jour : environ 5 $ par mois. *(mesure phase 0, à confirmer en usage réel)*
 
 ## 4. Voix
 
@@ -84,7 +86,6 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 
 | Point | Chapitre |
 |---|---|
-| Test de qualité de Haiku 5.5 sur mes vrais usages | 10 |
 | Test de l'atelier : cartes et QCM avec Haiku et Sonnet sur un vrai chapitre | 10 |
 | Test d'écoute des voix locales en français, avec chuchotement | 10 |
 | Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
