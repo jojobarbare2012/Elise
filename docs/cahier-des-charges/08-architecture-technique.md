@@ -50,7 +50,7 @@ Répartition de la mémoire graphique à **mesurer** en phase de développement 
 
 - **Mémoire, contexte et journal des actions :** stockés sur le PC. *(D45, D48, D59)*
 - **Historique des souvenirs :** l'information actuelle et l'information passée sont distinguées. *(D59)*
-- **Agenda :** agenda standard externe, synchronisé avec la mémoire d'Élise. *(D87)* À vérifier : l'agenda ne doit pas contenir de données que je juge sensibles. *[proposition]*
+- **Agenda :** Google Agenda, synchronisé avec la mémoire d'Élise. Les rendez-vous sensibles y ont un titre neutre, le détail reste en local. *(D87, D118, D119)*
 
 ## 7. Objectifs de performance
 
