@@ -1,6 +1,6 @@
 # 10 — Développement et évolution
 
-> **Statut : brouillon v1, à valider.** Décision D110 et phase 0 validée par l'utilisateur. La section 2 (audit de la V0) reste à remplir.
+> **Statut : brouillon v1, à valider.** Décision D110 et phase 0 validée par l'utilisateur. Audit de la V0 réalisé (section 2).
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
 
 ## 1. Principe
@@ -9,13 +9,61 @@ On ne développe pas à tâtons : chaque phase a un objectif, un périmètre et 
 
 ## 2. Audit de la V0
 
-*À réaliser en phase 0, sur le dossier `D:/EliseV0` du PC.* Pour chaque composant : **garder, refactoriser, remplacer ou supprimer**, avec la raison.
+> Réalisé le 2026-12-01 sur la branche `main` (dernier commit du 2026-11-20), supposée identique à `D:/EliseV0`. Lecture seule : aucun fichier de la V0 n'a été modifié. La branche de l'atelier (`claude/dreamy-lamport-gmfx1e`) n'est pas couverte.
 
-Éléments déjà signalés comme à conserver : l'oubli d'un souvenir sur demande. *(D56)*
+### 2.1 Constat général
+
+La V0 est **plus avancée que ne le dit le document de passation**. La réponse du modèle est déjà diffusée phrase par phrase vers la synthèse vocale, avec une file de génération et une file de lecture en parallèle. La lenteur ne vient donc pas d'une « génération complète avant synthèse », mais de quatre causes précises :
+
+1. **Fin de parole lente.** Élise attend **1,3 s de silence** avant de considérer que j'ai fini, puis transcrit toute la phrase d'un bloc (Whisper medium, recherche en faisceau de 5, via un fichier WAV écrit sur le disque). Ce délai fixe s'ajoute avant même que le modèle commence à réfléchir. *(services/stt.py)*
+2. **Synthèse par phrase entière.** Fish Speech, qui tourne dans WSL, renvoie un fichier audio complet par phrase : le premier son attend la synthèse complète de la première phrase. *(services/tts.py)*
+3. **Aucune interruption possible.** Le micro attend que la voix ait fini de parler avant de réécouter, et la lecture ne peut pas être stoppée. Le fonctionnement est strictement « chacun son tour ». *(interfaces/web.py, worker_vocal)*
+4. **Carte graphique saturée.** Qwen 3 14B, Whisper, Fish Speech, qwen3:4b (mémoire) et bge-m3 se partagent les 16 Go de VRAM.
+
+Autres limites structurelles : une seule réponse à la fois (verrou unique, incompatible avec le travail en parallèle, D62), l'écoute s'active par un bouton (pas d'écoute permanente, D14), et le modèle `qwen3:14b` est appelé directement depuis le cœur, à plusieurs endroits.
+
+### 2.2 Décisions par composant
 
 | Composant | Décision | Raison |
 |---|---|---|
-| *(à remplir après l'audit)* | | |
+| **Mémoire** (`core/memoire.py`) | **Garder** | Déjà très proche du chapitre 04 : détection des doublons et contradictions, souvenirs remplacés désactivés et non effacés (= historique, D59), confirmation pour les souvenirs importants (D58), socle injecté à chaque message, recherche par similarité (bge-m3) et par mots (FTS5). 50 tests réussis. L'extraction tourne en **local** (qwen3:4b), ce qui respecte D48. |
+| Mémoire : journal brut des échanges | **Refactoriser** | Il garde tout, indéfiniment. Il faut appliquer la conservation temporaire puis la compaction (D103) et ajouter la demande de confirmation en cas d'ambiguïté (D60). |
+| **Outils mémoire** (`modules/memoire.py`) | **Garder** | Retenir, oublier en deux temps, chercher : correspond à D56. |
+| **Personnalité** (`core/personnalite.py`) | **Garder et enrichir** | Déjà proche du chapitre 02 (ton direct, humour situationnel, contradiction, pas d'emoji, adaptation au contexte, exemples). À compléter : pédagogie (D22, D23), sources et doutes (D4), désaccord argumenté (D36, D37), IA assumée (D31). |
+| Règles de base (`PROMPT_BASE`) | **Garder** | « Ne pas inventer une action non confirmée », « l'outil est la source de vérité », dates résolues par le code. |
+| **Découpage pour la voix** (`extraire_segments_tts`, `FiltreTTSCODE`, `nettoyer_texte`) | **Garder** | Indépendant du moteur vocal : retire le code, coupe aux bonnes respirations, épelle les sigles. |
+| **File de synthèse** (`GestionnaireTTS`) | **Refactoriser** | Bon principe (génération et lecture en parallèle), mais il faut pouvoir vider les files et couper la lecture instantanément, et lire l'audio en flux continu. |
+| **Détection de parole** (Silero VAD) | **Garder** | Léger, local, adapté. |
+| **Reconnaissance vocale** (`services/stt.py`) | **Refactoriser ou remplacer** | Passer au flux continu ou raccourcir fortement la fin de parole ; ne plus écrire l'audio sur le disque (D100) ; garder les mots-clés. Moteur à choisir en phase 0. |
+| **Fish Speech** (`services/fish.py`, WSL) | **Remplacer** | Voix jugée robotique, dépendance à WSL. Remplacée par la voix choisie au test d'écoute (D91). |
+| **Qwen 3 14B** via Ollama | **Remplacer** | Par Haiku 5.5 / Sonnet 5.5 derrière une couche d'abstraction (D93, D94). Libère l'essentiel de la VRAM. |
+| **Cœur conversationnel** (`core/elise.py`) | **Refactoriser** | Remplacer les appels directs à Ollama par la couche d'abstraction ; tronquer l'historique ; permettre les tâches de fond ; supprimer l'affichage intégral des messages dans les journaux (la mémoire et la santé y apparaissent en clair). |
+| **Boucle vocale** (`worker_vocal`) | **Refactoriser** | Écoute permanente, interruption à tout moment, mode muet. C'est le cœur de la phase 1. |
+| **Calendrier** (`modules/calendrier.py`) | **Refactoriser** | Garder la résolution des dates relatives par le code et la couche d'outils ; ajouter la synchronisation avec un agenda standard (D87) ; corriger les événements sur plusieurs jours. |
+| **Tâches** (`modules/taches.py`) | **Refactoriser** | Fichier JSON simple ; à rapprocher de l'agenda standard (D86, D87). |
+| **Applications** (`modules/applications.py`) | **Garder** | Recherche dans le menu Démarrer, le Bureau et le registre ; une ressemblance de nom ne lance rien sans confirmation (cohérent avec D67). Spécifique à Windows, ce qui convient à la phase 1. |
+| **Spotify** (`modules/spotify.py`) | **Garder** | Fonctionnel, chaque commande est vérifiée. Dépendance au cloud déjà signalée. |
+| **Coque Tauri et lanceur** | **Garder et refactoriser** | Le protocole `[SETUP]` est utile. Retirer WSL une fois Fish remplacé ; configuration centrale ; `requirements.txt`. |
+| **Interface web** (`interfaces/static/`) | **Remplacer plus tard** | Par l'icône discrète et le HUD en direction artistique JARVIS (D51 à D53). L'atelier a déjà une direction artistique « HUD holographique » réutilisable. |
+| **Sécurité réseau** | **Corriger** | Le serveur écoute sur toutes les interfaces (`0.0.0.0`) sans authentification, et la politique de sécurité (CSP) de Tauri est désactivée. En phase 1, n'écouter qu'en local. |
+| `services/gestionnaire.py`, `services/vocal.py` | **Supprimer** | Fichiers vides. |
+| `tests/test_llm.py`, `tests/test_stream.py` | **Supprimer** | Obsolètes (imports `module.tache` qui n'existent plus). |
+| `tests/test_memoire.py`, `tests/test_confirmation_vocale.py` | **Garder** | Tests utiles ; le second dépend du paquet de reconnaissance vocale. |
+| `claude.md` | **Mettre à jour** | Il décrit l'ancienne vision (Qwen, serveur Linux) : à réécrire à partir de ce cahier des charges une fois validé. |
+
+### 2.3 Ce qui n'existe pas encore
+
+- Interruption pendant que la voix parle, et arrêt immédiat de la lecture.
+- Écoute permanente et mode muet.
+- Détection du destinataire : savoir quand je parle **à Élise** et non à quelqu'un d'autre (point à trancher).
+- Identification de la voix.
+- Chuchotement.
+- Couche d'abstraction du modèle, suivi du budget, modèle de secours.
+- Niveaux A, B et C formalisés, journal d'annulation, tri local des données sensibles.
+
+### 2.4 Conséquence pour la phase 1
+
+La phase 1 n'est **pas une réécriture complète**. Elle porte sur la chaîne vocale (reconnaissance, synthèse, boucle d'écoute, interruption) et sur le branchement du nouveau modèle. La mémoire, la personnalité, les outils et le découpage pour la voix sont réutilisés. *[proposition]*
 
 ## 3. Phases de développement
 
@@ -82,6 +130,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 
 | Point | Chapitre |
 |---|---|
-| Résultat de l'audit de la V0 | 10 |
+| Détection du destinataire en écoute permanente | 03 |
+| Audit de la branche de l'atelier, si utile | 10 |
 | Ordre des phases au-delà de la phase 3 | 10 |
 | Points en suspens des chapitres 05 (urgence en cours, erreur dangereuse) et 04 (source fiable) | Fin du cahier des charges |
