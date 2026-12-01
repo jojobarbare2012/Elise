@@ -1,6 +1,6 @@
 # 08 — Architecture technique
 
-> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128, D129 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
 > Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
@@ -46,6 +46,8 @@ RTX 5070 Ti (16 Go de VRAM), 32 Go de RAM, Windows 11. *(D74)*
 
 **Ne pas saturer la VRAM en permanence :** il doit me rester de la marge pour utiliser mon PC (jeux, 3D, etc.). *(D128)* Pistes : charger les composants lourds seulement quand ils servent et les décharger après inactivité (la V0 le fait déjà pour certains modèles), et fixer un plafond de VRAM pour Élise, mesuré en phase 0.
 
+**Mode léger automatique :** quand je lance une application gourmande (jeu, Blender), Élise libère la VRAM. Elle garde seulement la détection de son nom, très légère, puis recharge la voix et la transcription quand je l'appelle. Un petit délai au premier échange est accepté. *(D129)*
+
 Répartition de la mémoire graphique à **mesurer** en phase de développement : reconnaissance vocale, synthèse vocale, identification de la voix et modèle local de secours doivent tenir ensemble, sans dégrader la latence. *(validé, D127)*
 
 ## 6. Stockage
@@ -88,5 +90,6 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 | Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
 | Choix du moteur de reconnaissance vocale en flux continu | 10 |
 | Choix du modèle local de secours | 10 |
+| Mode léger : liste d'applications ou détection de l'usage de la carte graphique ? | 10 |
 | Protocole et matériel de domotique (lumière, hi-fi) | 06 |
 | Validation des objectifs de performance | 10 |

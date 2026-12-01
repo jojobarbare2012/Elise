@@ -109,6 +109,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 
 ### Phases suivantes *(ordre validé, D127)*
 
+- Mode léger automatique : libérer la VRAM quand une application gourmande est lancée. *(D129)*
 - Domotique : lumière et hi-fi. *(D88)*
 - Contrôle étendu du PC : navigateur, VS Code, terminal. *(D81)*
 - Initiatives et discrétion : signaler les erreurs, modes de travail. *(D72, D73)*
