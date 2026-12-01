@@ -1,6 +1,6 @@
 # 03 — Expérience utilisateur
 
-> **Statut : brouillon v1, à valider.** Décisions D40 à D53, D92, D111 à D113 issues de la discussion de cadrage.
+> **Statut : brouillon v1, à valider.** Décisions D40 à D53, D92, D111 à D115 issues de la discussion de cadrage.
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
 
 ## 1. Principe général
@@ -22,13 +22,10 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 
 ## 3 bis. Direction artistique
 
-Style **JARVIS** : l'**anneau central animé**, qui réagit à la voix, et l'**ambiance** (couleurs, lumière) de l'interface de référence. Ce langage visuel est commun à **tous les appareils**. *(D51)*
-
-**Logo :** le logo existant d'Élise (deux hexagones imbriqués encadrés de traits courbes) est conservé comme élément d'identité, éventuellement retravaillé. *(D113)* Proposition : le placer au cœur de l'anneau central. *[proposition]*
-
-**Atelier :** l'atelier (outil de travail et de révision) devient une partie d'Élise ; sa direction artistique « HUD holographique » sert de base. *(D112)*
-
-*L'interface de référence est dense ; je ne retiens que l'anneau et l'ambiance, pas la densité des panneaux, conformément à D40.* *[proposition]*
+- **Ambiance :** les couleurs et la lumière de l'interface de référence (style HUD holographique), communes à **tous les appareils**. *(D51)*
+- **Élément central :** le **logo d'Élise retravaillé** (deux hexagones imbriqués encadrés de traits courbes), avec une **petite animation cyclique**. Pas d'anneau façon réacteur. *(D113, D115, qui remplace l'anneau de D51)*
+- **Application unique :** Élise a une seule application visuelle, l'endroit où elle m'affiche des choses. **L'atelier en est une partie**, pilotée par Élise comme un de ses modules ; son **architecture modulaire** sert de base. *(D112, D114)*
+- La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *[proposition]*
 
 ## 4. Continuité entre appareils
 
@@ -49,7 +46,8 @@ Style **JARVIS** : l'**anneau central animé**, qui réagit à la voix, et l'**a
 | Point | Chapitre |
 |---|---|
 | Une urgence peut-elle l'autoriser à parler ou écrire pendant un cours ? Alerte écrite discrète ? | 05 |
-| Contenu et organisation du HUD complet ; place de l'atelier (module piloté, HUD, ou les deux) | 03 (à reprendre) |
+| Contenu et organisation du HUD complet | 03 (à reprendre) |
+| L'animation du logo change-t-elle selon l'état d'Élise (écoute, réflexion, parole) ? | 03 (à reprendre) |
 | Tâches et calendrier en double entre l'atelier et l'agenda standard | 06 |
 | Budget : l'atelier utilise Opus 5.5 | 08 |
 | Interface séparable de l'application pour un écran dédié (contrainte d'architecture) | 07, 08 |
