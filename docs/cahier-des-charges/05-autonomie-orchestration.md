@@ -1,6 +1,6 @@
 # 05 — Autonomie et orchestration
 
-> **Statut : brouillon v1, à valider.** Décisions D66 à D73, D121, D122 issues de la discussion de cadrage, plus les décisions antérieures qui s'y rattachent (D7 à D9, D14, D15, D20, D21, D50, D62).
+> **Statut : brouillon v1, à valider.** Décisions D66 à D73, D121 à D123 issues de la discussion de cadrage, plus les décisions antérieures qui s'y rattachent (D7 à D9, D14, D15, D20, D21, D50, D62).
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
 
 ## 1. Principe
@@ -34,7 +34,7 @@
 
 - Ses interruptions dépendent de l'**urgence**, de mon **activité** et de l'**heure**. Pas d'interruption quand je dors, sauf urgence réelle. *(D9)*
 - En **mode muet**, elle se tait mais continue d'écouter pour les urgences. *(D14)*
-- En cours, elle se tait sauf demande explicite. *(D50)*
+- En cours, elle se tait sauf demande explicite. **Une urgence l'autorise à me parler dans les écouteurs ou les lunettes**, pas par le téléphone (souvent en silencieux ou hors de portée). *(D50, D123)*
 - Sont des **urgences** : une **urgence vitale**, un **rendez-vous important** et **toute source de danger**. *(D69)*
 - **Danger et erreur grave :** face à un danger physique, ou à une action irréversible qui abîmerait mon PC ou me ferait perdre des données, Élise oublie la pédagogie et le silence et me prévient **immédiatement et directement**, quel que soit le mode (exercices, muet, nuit). *(D121, D122)*
 - L'importance d'un rendez-vous est **mixte** : je peux la marquer moi-même, Élise la déduit sinon, et je corrige. *(D70)*
@@ -52,7 +52,6 @@
 
 | Point | Chapitre |
 |---|---|
-| Une urgence peut-elle l'autoriser à parler ou écrire pendant un cours ? Alerte écrite discrète ? | 05 (à trancher) |
 | Détection du danger : par quels moyens (caméra des lunettes, ce que je dis, capteurs) ? | 06, 09 |
 | Liste de mes rendez-vous importants types, comme cas de test | 10 |
 | Cartographie complète des actions entre A, B et C (zone grise) | 09 |

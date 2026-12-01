@@ -37,7 +37,7 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 
 ## 5. Expérience quotidienne
 
-- **En cours :** Élise se tait, sauf si je le lui demande explicitement. *(D50)*
+- **En cours :** Élise se tait, sauf si je le lui demande explicitement ou en cas d'urgence, où elle me parle dans les écouteurs ou les lunettes. *(D50, D123)*
 - **Le reste de la journée :** les règles d'initiative et de silence du chapitre 01 s'appliquent (urgence, activité, heure).
 - **Cas de référence :** la journée type du chapitre 01 reste le critère de validation. *[proposition]*
 
@@ -45,7 +45,6 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 
 | Point | Chapitre |
 |---|---|
-| Une urgence peut-elle l'autoriser à parler ou écrire pendant un cours ? Alerte écrite discrète ? | 05 |
 | Contenu et organisation du HUD complet | 03 (à reprendre) |
 | L'animation du logo change-t-elle selon l'état d'Élise (écoute, réflexion, parole) ? | 03 (à reprendre) |
 | Interface séparable de l'application pour un écran dédié (contrainte d'architecture) | 07, 08 |
