@@ -1,6 +1,6 @@
 # 03 — Expérience utilisateur
 
-> **Statut : brouillon v1, à valider.** Décisions D40 à D53, D92, D111 à D115 issues de la discussion de cadrage.
+> **Statut : brouillon v1, à valider.** Décisions D40 à D53, D92, D111 à D115, D126 issues de la discussion de cadrage.
 > Les passages marqués *[proposition]* sont des ajouts de Claude, à confirmer ou supprimer.
 
 ## 1. Principe général
@@ -24,6 +24,7 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 
 - **Ambiance :** les couleurs et la lumière de l'interface de référence (style HUD holographique), communes à **tous les appareils**. *(D51)*
 - **Élément central :** le **logo d'Élise retravaillé** (deux hexagones imbriqués encadrés de traits courbes), avec une **petite animation cyclique**. Pas d'anneau façon réacteur. *(D113, D115, qui remplace l'anneau de D51)*
+- **L'animation reflète l'état d'Élise** : respiration lente au repos, réaction à ma voix quand elle écoute, pulsation plus rapide quand elle réfléchit, synchronisation avec sa voix quand elle parle, atténuation en mode muet. Un coup d'œil sur l'icône suffit à savoir où elle en est. *(D126)*
 - **Application unique :** Élise a une seule application visuelle, l'endroit où elle m'affiche des choses. **L'atelier en est une partie**, pilotée par Élise comme un de ses modules ; son **architecture modulaire** sert de base. *(D112, D114)*
 - La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *[proposition]*
 
@@ -46,7 +47,6 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 | Point | Chapitre |
 |---|---|
 | Contenu et organisation du HUD complet | 03 (à reprendre) |
-| L'animation du logo change-t-elle selon l'état d'Élise (écoute, réflexion, parole) ? | 03 (à reprendre) |
 | Interface séparable de l'application pour un écran dédié (contrainte d'architecture) | 07, 08 |
 | Affichage des plans 3D : exigence ou option, selon les lunettes | 06 |
 | Que fait Élise si une donnée sensible lui est nécessaire alors que ma machine est injoignable ? | 08, 09 |
