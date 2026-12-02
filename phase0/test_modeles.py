@@ -13,6 +13,7 @@ Lancement, depuis la racine du projet :
     python -m phase0.test_modeles --passage 2     # passage 2 : Haiku amélioré (cache, exemples, sans réflexion)
     python -m phase0.test_modeles --passage 3     # passage 3 : Sonnet sans réflexion (cache, exemples)
     python -m phase0.test_modeles --passage 4     # passage 4 : modèles locaux de secours, via Ollama (gratuit)
+    python -m phase0.test_modeles --passage 5     # passage 5 : Haiku avec le prompt de la phase 1 (docs/phase1/prompt_elise.md)
 
     python -m phase0.test_modeles --simulation   # vérifie la mécanique sans appeler l'API
 
@@ -88,6 +89,26 @@ PASSAGES = {
         {"nom": "ministral-3:8b (local)", "modele": "ministral-3:8b", "fournisseur": "ollama", "exemples": True, "secours": True},
     ],
 }
+
+PASSAGES[5] = [
+    {
+        "nom": "Haiku 5.5 low + prompt de la phase 1",
+        "modele": "claude-haiku-5-5", "effort": "low",
+        "cache": True, "prompt_phase1": True,
+    },
+]
+
+FICHIER_PROMPT_PHASE1 = Path("docs/phase1/prompt_elise.md")
+
+
+def lire_prompt_phase1():
+    """Premier bloc ```text du fichier, sans les marques « (nouveau) » de relecture."""
+    import re
+
+    contenu = FICHIER_PROMPT_PHASE1.read_text(encoding="utf-8")
+    bloc = re.search(r"```text\n(.*?)```", contenu, flags=re.S).group(1)
+    return re.sub(r" ?\(nouveau\)", "", bloc).strip()
+
 
 # Prévenu dans le prompt quand Élise tourne sur le modèle de secours (D95).
 AJOUT_MODE_SECOURS = """
@@ -453,7 +474,15 @@ def appeler(client, configuration, messages):
 
     systeme = construire_systeme(configuration.get("exemples", False))
 
-    if configuration.get("cache"):
+    if configuration.get("prompt_phase1"):
+        # Comme prévu en phase 1 : prompt en cache, contexte du moment après le point de cache.
+        jour = JOURS_FR[DATE_FICTIVE.weekday()]
+        systeme = [
+            {"type": "text", "text": lire_prompt_phase1(), "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": f"Nous sommes le {jour} {DATE_FICTIVE.isoformat()}, 18:30."},
+        ]
+
+    elif configuration.get("cache"):
         # Outils + système identiques à chaque appel : mis en cache, relus ~10x moins cher et plus vite.
         systeme = [{"type": "text", "text": systeme, "cache_control": {"type": "ephemeral"}}]
 

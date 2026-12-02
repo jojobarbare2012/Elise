@@ -9,6 +9,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase (ch
 | Voix (synthèse vocale) | **Choix provisoire** : Pocket TTS avec clonage (D131). Reste un tour sur l'expressivité et le chuchotement | `voix/GUIDE.md`, section 6 |
 | Reconnaissance vocale | **Prêt à lancer** | `stt/GUIDE.md` |
 | Modèle local de secours | **Prêt à lancer** | Section ci-dessous |
+| Prompt de la phase 1 sur Haiku | **Prêt à lancer** (moins d'un centime) | `python -m phase0.test_modeles --passage 5` |
 | Atelier (Haiku contre Sonnet sur un vrai chapitre) | À préparer | — |
 | Mémoire graphique | Se mesure avec les tests ci-dessus (la voix tourne sur le processeur) | — |
 
