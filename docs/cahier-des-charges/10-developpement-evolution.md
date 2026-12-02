@@ -82,6 +82,8 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 
 ### Phase 1 — Conversation vocale rapide et fluide *(D110)*
 
+Plan technique détaillé : `docs/phase1/plan.md` ; prompt : `docs/phase1/prompt_elise.md` (brouillons à valider).
+
 - Écoute permanente avec détection de parole locale.
 - Transcription en flux continu, robuste à ma façon de parler.
 - Réponse vocale en flux continu, coupable à tout moment.
