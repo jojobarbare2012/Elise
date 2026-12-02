@@ -4,6 +4,7 @@
 .venv_pocket/
 .venv_qwen/
 .venv_kokoro/
+.venv_stt/
 
 __pycache__/
 *.pyc
@@ -46,3 +47,6 @@ data/spotify_miroir.json
 # Phase 0 : audio généré par le test des voix (à écouter en local)
 phase0/voix/sorties/
 phase0/voix/reference_elise.wav
+
+# Phase 0 : enregistrements de la voix de Jonathan pour le test de reconnaissance vocale (restent en local)
+phase0/stt/enregistrements/
