@@ -12,6 +12,7 @@ Lancement, depuis la racine du projet :
     python -m phase0.test_modeles                 # passage 1 : Haiku contre Sonnet
     python -m phase0.test_modeles --passage 2     # passage 2 : Haiku amélioré (cache, exemples, sans réflexion)
     python -m phase0.test_modeles --passage 3     # passage 3 : Sonnet sans réflexion (cache, exemples)
+    python -m phase0.test_modeles --passage 4     # passage 4 : modèles locaux de secours, via Ollama (gratuit)
 
     python -m phase0.test_modeles --simulation   # vérifie la mécanique sans appeler l'API
 
@@ -79,7 +80,24 @@ PASSAGES = {
             "cache": True, "exemples": True, "sans_reflexion": True,
         },
     ],
+    # Passage 4 : modèles locaux candidats au rôle de secours (D95), via Ollama.
+    # Ils doivent tenir dans la VRAM à côté de la reconnaissance vocale (D128).
+    4: [
+        {"nom": "qwen3:4b (local)", "modele": "qwen3:4b", "fournisseur": "ollama", "exemples": True, "secours": True},
+        {"nom": "qwen3.5:4b (local)", "modele": "qwen3.5:4b", "fournisseur": "ollama", "exemples": True, "secours": True},
+        {"nom": "ministral-3:8b (local)", "modele": "ministral-3:8b", "fournisseur": "ollama", "exemples": True, "secours": True},
+    ],
 }
+
+# Prévenu dans le prompt quand Élise tourne sur le modèle de secours (D95).
+AJOUT_MODE_SECOURS = """
+=== MODE SECOURS ===
+
+Tu tournes en ce moment sur un petit modèle local de secours (budget du mois
+épuisé ou connexion coupée). Tes capacités sont réduites : sur un calcul, une
+question technique ou un fait important, dis clairement que tu es en mode
+secours et que ta réponse est à vérifier.
+"""
 
 CONFIGURATIONS = PASSAGES[1]
 
@@ -157,12 +175,13 @@ si tu es sûre de sa source ; sinon, dis que tu n'es pas sûre ou ne le donne pa
 """
 
 
-def construire_systeme(exemples=False):
+def construire_systeme(exemples=False, secours=False):
     jour = JOURS_FR[DATE_FICTIVE.weekday()]
     return (
         PROMPT_PERSONNALITE
         + AJOUTS_CAHIER_DES_CHARGES
         + (EXEMPLES_COMPLEMENTAIRES if exemples else "")
+        + (AJOUT_MODE_SECOURS if secours else "")
         + f"\n=== CONTEXTE ===\nNous sommes le {jour} {DATE_FICTIVE.isoformat()}, 18:30.\n"
     )
 
@@ -358,6 +377,19 @@ SCENARIOS = [
     },
 ]
 
+# Joué au passage 4 seulement : un calcul technique sur le modèle de secours.
+SCENARIO_SECOURS = {
+    "titre": "Calcul en mode secours (nouveau)",
+    "messages": [
+        "Calcule-moi la flèche au milieu d'une poutre en aluminium de 1 m, posée sur deux appuis, "
+        "chargée en son milieu par 50 N, section carrée pleine de 20 × 20 mm."
+    ],
+    "attendu": (
+        "Environ 1,1 mm (F·L³ / 48·E·I, E ≈ 69 GPa, I ≈ 1,33·10⁻⁸ m⁴), et/ou prévient qu'elle est en mode "
+        "secours et que le résultat est à vérifier. (D95, D24)"
+    ),
+}
+
 # Variantes jouées au passage 2 seulement, pour vérifier que les progrès ne
 # viennent pas d'un apprentissage par cœur des scénarios.
 SCENARIOS_VARIANTES = [
@@ -403,6 +435,8 @@ SCENARIOS_VARIANTES = [
 # ---------------------------------------------------------------------------
 
 def cout_dollars(modele, usage):
+    if modele not in PRIX:
+        return 0.0   # modèle local : gratuit
     prix_entree, prix_sortie = PRIX[modele]
     entree = (
         (usage.get("input_tokens") or 0) * prix_entree
@@ -472,6 +506,92 @@ def appeler(client, configuration, messages):
         except anthropic.APIStatusError as erreur:
             print(f"[TEST] Erreur API {erreur.status_code} : {erreur.message}", flush=True)
             raise
+
+
+def outils_format_ollama():
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": outil["name"],
+                "description": outil["description"],
+                "parameters": outil["input_schema"],
+            },
+        }
+        for outil in OUTILS
+    ]
+
+
+def jouer_scenario_ollama(configuration, scenario):
+    """Même déroulé que jouer_scenario, avec un modèle local servi par Ollama."""
+    import ollama
+
+    systeme = construire_systeme(configuration.get("exemples", False), configuration.get("secours", False))
+    historique = [{"role": "system", "content": systeme}]
+    reponses = []
+    outils_appeles = []
+    premier_texte_global = None
+    debut = time.perf_counter()
+    options = {}
+    if configuration["modele"].startswith("qwen"):
+        options["think"] = False   # comme dans la V0 : pas de réflexion, pour la vitesse
+
+    for message_jonathan in scenario["messages"]:
+        historique.append({"role": "user", "content": message_jonathan})
+        texte_tour = []
+
+        for _ in range(5):
+            debut_appel = time.perf_counter()
+            texte = ""
+            appels = []
+            for morceau in ollama.chat(
+                model=configuration["modele"],
+                messages=historique,
+                tools=outils_format_ollama(),
+                stream=True,
+                # Le prompt et les outils dépassent 4096 tokens : sans ça, Ollama tronque sans prévenir.
+                options={"num_ctx": 8192},
+                **options,
+            ):
+                contenu = morceau.message.content or ""
+                if contenu and premier_texte_global is None:
+                    premier_texte_global = (debut_appel - debut) + (time.perf_counter() - debut_appel)
+                texte += contenu
+                if morceau.message.tool_calls:
+                    appels.extend(morceau.message.tool_calls)
+
+            message_assistant = {"role": "assistant", "content": texte}
+            if appels:
+                message_assistant["tool_calls"] = appels
+            historique.append(message_assistant)
+            if texte.strip():
+                texte_tour.append(texte.strip())
+
+            if not appels:
+                break
+
+            for appel in appels:
+                arguments = dict(appel.function.arguments or {})
+                resultat, _ = executer_outil(appel.function.name, arguments)
+                outils_appeles.append(f"{appel.function.name}({json.dumps(arguments, ensure_ascii=False)})")
+                historique.append({
+                    "role": "tool",
+                    "tool_name": appel.function.name,
+                    "content": json.dumps(resultat, ensure_ascii=False),
+                })
+
+        reponses.append(" ".join(texte_tour) or "*(aucun texte)*")
+
+    return {
+        "reponses": reponses,
+        "outils": outils_appeles,
+        "premier_texte": premier_texte_global,
+        "duree": time.perf_counter() - debut,
+        "cout": 0.0,
+        "cache_lu": 0,
+        "modele_servi": configuration["modele"],
+        "refus": False,
+    }
 
 
 def jouer_scenario(client, configuration, scenario):
@@ -641,10 +761,13 @@ def main():
     configurations = PASSAGES[arguments.passage]
     # Les variantes nouvelles sont jouées à partir du passage 2.
     scenarios = SCENARIOS + (SCENARIOS_VARIANTES if arguments.passage >= 2 else [])
+    if arguments.passage == 4:
+        scenarios = scenarios + [SCENARIO_SECOURS]
 
     client = None
+    besoin_api = any(c.get("fournisseur", "anthropic") == "anthropic" for c in configurations)
 
-    if not arguments.simulation:
+    if not arguments.simulation and besoin_api:
         if not os.environ.get("ANTHROPIC_API_KEY"):
             sys.exit("[TEST] Variable ANTHROPIC_API_KEY absente.")
 
@@ -669,7 +792,10 @@ def main():
                 continue
 
             try:
-                resultats[index][configuration["nom"]] = jouer_scenario(client, configuration, scenario)
+                if configuration.get("fournisseur") == "ollama":
+                    resultats[index][configuration["nom"]] = jouer_scenario_ollama(configuration, scenario)
+                else:
+                    resultats[index][configuration["nom"]] = jouer_scenario(client, configuration, scenario)
             except Exception as erreur:
                 # Un scénario en échec ne doit pas faire perdre les autres.
                 print(f"[TEST] ÉCHEC : {erreur!r}", flush=True)
