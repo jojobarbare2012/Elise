@@ -15,6 +15,8 @@ par moteur, puis une dernière fois pour assembler le rapport.
     python -m phase0.test_voix --moteur kokoro            # Kokoro, voix française intégrée
     python -m phase0.test_voix --moteur fish              # Fish Speech de la V0 (service WSL lancé)
     python -m phase0.test_voix --moteur pocket --normaliser   # nombres écrits en toutes lettres avant la synthèse
+    python -m phase0.test_voix --moteur pocket --variante 24l --normaliser --chuchoter
+                                                          # modèle français plus gros, chuchotement par traitement du son
     python -m phase0.test_voix --rapport                  # assemble le rapport d'écoute
 
 Les fichiers sont écrits dans phase0/voix/sorties/ et le rapport dans
@@ -133,6 +135,56 @@ def normaliser_texte(texte):
     return re.sub(r"\d+", lambda c: nombre_en_lettres(int(c.group(0))), texte)
 
 
+def chuchoter_audio(audio, frequence, volume=0.5, graine=0):
+    """
+    Transforme une voix normale en chuchotement, sans modèle : on garde
+    l'enveloppe du spectre (la forme de la bouche, donc les mots) et on remplace
+    la vibration des cordes vocales par un souffle (bruit), trame par trame.
+    Les graves sont coupés et le volume baissé, comme dans un vrai chuchotement.
+    """
+    import numpy as np
+
+    audio = np.asarray(audio, dtype="float64").reshape(-1)
+    if audio.size == 0:
+        return audio.astype("float32")
+
+    taille = 1024 if frequence >= 22050 else 512
+    pas = taille // 4
+    fenetre = np.hanning(taille)
+    nombre_coefficients = int(frequence / 1000) + 8   # finesse de l'enveloppe gardée
+    generateur = np.random.default_rng(graine)
+
+    longueur = len(audio)
+    rembourre = np.concatenate([np.zeros(taille), audio, np.zeros(taille)])
+    sortie = np.zeros(len(rembourre))
+    normalisation = np.zeros(len(rembourre))
+    frequences = np.fft.rfftfreq(taille, 1 / frequence)
+    passe_haut = np.clip((frequences - 150) / 250, 0, 1)   # pas de graves en dessous de ~150-400 Hz
+
+    for debut in range(0, len(rembourre) - taille, pas):
+        trame = rembourre[debut:debut + taille] * fenetre
+        spectre = np.fft.rfft(trame)
+        amplitude = np.abs(spectre) + 1e-9
+
+        # Enveloppe lissée par le cepstre : les formants, sans les harmoniques de la voix.
+        cepstre = np.fft.irfft(np.log(amplitude))
+        cepstre[nombre_coefficients:-nombre_coefficients] = 0
+        enveloppe = np.exp(np.fft.rfft(cepstre).real)
+
+        bruit = generateur.standard_normal(len(spectre)) + 1j * generateur.standard_normal(len(spectre))
+        nouvelle = np.fft.irfft(enveloppe * passe_haut * bruit / np.sqrt(2), n=taille) * fenetre
+        sortie[debut:debut + taille] += nouvelle
+        normalisation[debut:debut + taille] += fenetre ** 2
+
+    sortie = sortie / np.maximum(normalisation, 1e-6)
+    sortie = sortie[taille:taille + longueur]
+
+    rms_entree = np.sqrt(np.mean(audio ** 2)) + 1e-12
+    rms_sortie = np.sqrt(np.mean(sortie ** 2)) + 1e-12
+    sortie = sortie * (volume * rms_entree / rms_sortie)
+    return np.clip(sortie, -1, 1).astype("float32")
+
+
 def preparer_reference():
     """Convertit la voix de la V0 en vrai WAV mono, coupé à 15 s, pour le clonage."""
     import soundfile as sf
@@ -204,13 +256,17 @@ def en_numpy(morceau):
 # Échecs d'une voix qui n'empêchent pas de tester les autres voix du même moteur.
 ERREURS_PARTIELLES = []
 
+# Variante du modèle français de Pocket TTS (« 24l » = modèle plus gros), fixée par --variante.
+OPTIONS = {"variante": None}
+
 def moteur_pocket(gpu):
     """Kyutai Pocket TTS : 100 M de paramètres, prévu pour le processeur, sortie en flux."""
     from pocket_tts import TTSModel
     import numpy as np
 
     debut = time.perf_counter()
-    modele = TTSModel.load_model(language="french")
+    langue = "french" + (f"_{OPTIONS['variante']}" if OPTIONS["variante"] else "")
+    modele = TTSModel.load_model(language=langue)
     if gpu:
         modele = modele.to("cuda") or modele
     chargement = time.perf_counter() - debut
@@ -386,8 +442,14 @@ MOTEURS = {
 # Exécution d'un moteur
 # ---------------------------------------------------------------------------
 
-def tester(nom_moteur, gpu, normaliser=False):
-    nom_complet = nom_moteur + ("_gpu" if gpu else "") + ("_norm" if normaliser else "")
+def tester(nom_moteur, gpu, normaliser=False, variante=None, chuchoter=False):
+    OPTIONS["variante"] = variante
+    nom_complet = (
+        nom_moteur
+        + (f"_{variante}" if variante else "")
+        + ("_gpu" if gpu else "")
+        + ("_norm" if normaliser else "")
+    )
 
     if normaliser:
         # Les moteurs lisent PHRASES : on remplace les textes avant de les lancer.
@@ -421,6 +483,23 @@ def tester(nom_moteur, gpu, normaliser=False):
                 f"pour {duree_audio:.1f} s d'audio",
                 flush=True,
             )
+
+            if chuchoter and phrase.get("chuchote"):
+                debut = time.perf_counter()
+                audio_chuchote = chuchoter_audio(audio, frequence)
+                duree_traitement = time.perf_counter() - debut
+                chemin = dossier / nom_voix / f"{phrase['id']}_dsp.wav"
+                duree_audio = ecrire_wav(chemin, audio_chuchote, frequence)
+                mesures.append({
+                    "voix": nom_voix,
+                    "phrase": phrase["id"] + "_dsp",
+                    "fichier": str(chemin),
+                    "premier_son_s": None,
+                    "calcul_s": round(duree_traitement, 3),
+                    "audio_s": round(duree_audio, 2),
+                    "vitesse": None,
+                })
+                print(f"[VOIX] {nom_voix} / chuchotement : {duree_traitement:.2f} s de traitement", flush=True)
         erreur = " ; ".join(ERREURS_PARTIELLES) or None
 
     except Exception as exception:
@@ -522,13 +601,15 @@ def main():
     analyseur.add_argument("--moteur", choices=sorted(MOTEURS))
     analyseur.add_argument("--gpu", action="store_true", help="carte graphique (Pocket TTS, Kokoro)")
     analyseur.add_argument("--normaliser", action="store_true", help="nombres écrits en toutes lettres")
+    analyseur.add_argument("--variante", help="variante du modèle français de Pocket TTS, par exemple 24l")
+    analyseur.add_argument("--chuchoter", action="store_true", help="chuchotement par traitement du son (phrase 08)")
     analyseur.add_argument("--rapport", action="store_true", help="assemble le rapport d'écoute")
     arguments = analyseur.parse_args()
 
     if arguments.rapport:
         ecrire_rapport()
     elif arguments.moteur:
-        tester(arguments.moteur, arguments.gpu, arguments.normaliser)
+        tester(arguments.moteur, arguments.gpu, arguments.normaliser, arguments.variante, arguments.chuchoter)
     else:
         analyseur.print_help()
 

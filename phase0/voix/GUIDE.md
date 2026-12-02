@@ -205,3 +205,53 @@ Le rapport est créé dans `phase0\resultats\rapport_voix_….md`, avec les mesu
 Écoute chaque voix sur les huit phrases, remplis la grille si tu en as l'énergie, puis envoie-moi le rapport. Le plus important : **quelle voix te donne envie de lui parler**, et laquelle chuchote de façon crédible.
 
 En cas d'erreur, envoie-moi simplement les dernières lignes affichées par le terminal.
+
+## 6. Dernier tour sur la voix : expressivité et chuchotement
+
+Choix provisoire après le premier tour : Pocket TTS avec clonage (D131). Ce tour teste deux améliorations, en une dizaine de minutes.
+
+- **Variante `24l`** : le modèle français plus gros de Pocket TTS, peut-être plus expressif (et un peu plus lent).
+- **Chuchotement par traitement du son** : la phrase 08 est retravaillée sans modèle (on garde la forme de la voix et on remplace la vibration des cordes vocales par un souffle). Le résultat est écrit dans `08_chuchote_dsp.wav`, à côté de la version normale.
+
+```powershell
+git pull
+```
+
+```powershell
+.venv_pocket\Scripts\activate
+```
+
+Le modèle actuel, avec le chuchotement :
+
+```powershell
+python -m phase0.test_voix --moteur pocket --normaliser --chuchoter
+```
+
+Le modèle plus gros, avec le chuchotement :
+
+```powershell
+python -m phase0.test_voix --moteur pocket --variante 24l --normaliser --chuchoter
+```
+
+```powershell
+deactivate
+```
+
+Les fichiers sont dans `phase0\voix\sorties\pocket_norm\clone_elise\` et `phase0\voix\sorties\pocket_24l_norm\clone_elise\`. À écouter :
+
+1. La phrase **02_humour** et la phrase **05_alerte** des deux modèles : laquelle est la moins plate ?
+2. Les deux fichiers **08_chuchote_dsp.wav** : est-ce un chuchotement crédible, ou un souffle bizarre ?
+
+Puis pousse les mesures sur Git (au lieu de me les envoyer) :
+
+```powershell
+git add phase0\voix\sorties\pocket_norm\mesures.json phase0\voix\sorties\pocket_24l_norm\mesures.json -f
+```
+
+```powershell
+git commit -m "test(phase0): mesures du dernier tour sur la voix"
+```
+
+```powershell
+git push
+```
