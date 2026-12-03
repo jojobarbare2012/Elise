@@ -305,6 +305,17 @@ async function basculerVocal() {
 
 boutonVocal.addEventListener("click", basculerVocal);
 
+// Couper la voix : bouton, ou touche Échap (voir plus bas).
+async function couperVoix() {
+    try {
+        await fetch("/voix/couper", { method: "POST" });
+    } catch (erreur) {
+        console.error("Erreur coupure de la voix :", erreur);
+    }
+}
+
+document.getElementById("couper").addEventListener("click", couperVoix);
+
 const protocoleWs = location.protocol === "https:" ? "wss:" : "ws:";
 const socket = new WebSocket(`${protocoleWs}//${location.host}/ws`);
 
@@ -814,10 +825,18 @@ popupFond.addEventListener("click", (event) => {
     }
 });
 
+// Échap : ferme la fenêtre du jour si elle est ouverte, sinon coupe la voix.
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && jourPopupOuvert !== null) {
-        fermerPopupJour();
+    if (event.key !== "Escape") {
+        return;
     }
+
+    if (jourPopupOuvert !== null) {
+        fermerPopupJour();
+        return;
+    }
+
+    couperVoix();
 });
 
 // Changement de mois : on dessine tout de suite la grille, puis on charge

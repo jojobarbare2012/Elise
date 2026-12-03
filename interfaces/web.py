@@ -28,6 +28,7 @@ from queue import Queue
 from fastapi.staticfiles import StaticFiles
 from threading import Thread, Event, Lock
 from services import stt, tts
+from services.voix.pocket import charger_moteur as charger_moteur_voix
 import asyncio
 from fastapi import WebSocket, WebSocketDisconnect
 import time
@@ -64,6 +65,11 @@ print("[WEB INIT] chargement STT", flush=True)
 
 if not stt.demarrer():
     print("[WEB INIT] erreur chargement STT", flush=True)
+# La voix est chargée avant d'ouvrir l'interface : Élise parle dès la
+# première réponse (choix de Jonathan, étape 1.2).
+print("[WEB INIT] chargement de la voix", flush=True)
+moteur_voix = charger_moteur_voix()
+
 print("[WEB INIT] avant Elise", flush=True)
 
 assistant = Elise(
@@ -94,7 +100,7 @@ vocal_event = Event()
 confirmation_vocale = ConfirmationVocale()
 
 
-gestionnaire_tts = tts.GestionnaireTTS()
+gestionnaire_tts = tts.GestionnaireTTS(moteur_voix)
 
 gestionnaire_tts.callback_debut_lecture = (
     lambda: assistant.etat.changer("SPEAKING")
@@ -137,6 +143,8 @@ def lire_confirmation_en_attente():
         return
 
     print("[VOCAL] Lecture de la confirmation mémoire", flush=True)
+
+    gestionnaire_tts.nouvelle_reponse()
 
     for segment in decouper_pour_tts(texte):
         gestionnaire_tts.envoyer(segment)
@@ -313,6 +321,8 @@ def worker_vocal():
 
             print("Vous :", apercu(message))
 
+            gestionnaire_tts.nouvelle_reponse()
+
             try:
                 assistant.repondre(
                     message,
@@ -428,6 +438,7 @@ def active_vocal():
 @app.post("/vocal/desactiver")
 def desactive_vocal():
     vocal_event.clear()
+    gestionnaire_tts.interrompre()
 
     assistant.etat.changer("IDLE")
 
@@ -435,6 +446,15 @@ def desactive_vocal():
 
     return {
         "vocal_actif": False
+    }
+
+@app.post("/voix/couper")
+def couper_voix():
+    """Bouton « Couper » et touche Échap : Élise se tait tout de suite."""
+    gestionnaire_tts.interrompre()
+
+    return {
+        "coupe": True
     }
 
 @app.websocket("/ws")
