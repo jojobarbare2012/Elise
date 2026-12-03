@@ -109,6 +109,25 @@ MODELE_EMBEDDING = "bge-m3"
 
 
 # ------------------------------------------------------------
+# Voix (étape 1.2, D131 à D133)
+# ------------------------------------------------------------
+
+# Pocket TTS, modèle français standard (la variante « 24l » a été écartée, D132).
+LANGUE_VOIX = "french"
+
+# Voix de la V0, clonée : seules les 15 premières secondes servent.
+CHEMIN_VOIX_SOURCE = DOSSIER_DATA / "voices" / "voix_elise.wav"
+DUREE_REFERENCE_VOIX_S = 15
+# Fichiers recalculés si la source change (jamais suivis par Git).
+CHEMIN_VOIX_REFERENCE = DOSSIER_DATA / "voices" / "reference_elise.wav"
+CHEMIN_VOIX_ETAT = DOSSIER_DATA / "voices" / "voix_elise.safetensors"
+
+# Taille des blocs envoyés à la carte son : délai maximal d'une coupure,
+# hors latence du périphérique.
+DUREE_BLOC_AUDIO_S = 0.02
+
+
+# ------------------------------------------------------------
 # Historique de conversation
 # ------------------------------------------------------------
 

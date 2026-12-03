@@ -1,0 +1,105 @@
+"""
+Synthèse vocale : Pocket TTS (Kyutai, licence MIT) sur le processeur, avec la
+voix de la V0 clonée (D131, D132). Premier son mesuré à 0,08 s en phase 0.
+
+Le clonage demande un compte Hugging Face ayant accepté les conditions du
+modèle (phase0/voix/GUIDE.md, section 1 bis). La voix clonée est gardée dans
+data/voices/ pour ne pas la recalculer à chaque démarrage.
+"""
+
+import time
+
+import config
+
+
+class MoteurPocket:
+    def __init__(self):
+        self.modele = None
+        self.etat_voix = None
+        self.frequence = None
+
+    def charger(self):
+        from pocket_tts import TTSModel
+
+        debut = time.perf_counter()
+        self.modele = TTSModel.load_model(language=config.LANGUE_VOIX)
+        self.frequence = self.modele.sample_rate
+        self.etat_voix = self._etat_voix()
+
+        print(
+            f"[VOIX] Pocket TTS prêt en {time.perf_counter() - debut:.1f} s "
+            f"({self.frequence} Hz).",
+            flush=True
+        )
+
+    def _etat_voix(self):
+        """Voix clonée : relue depuis le cache, sinon calculée puis gardée."""
+        from pocket_tts import export_model_state
+
+        source = config.CHEMIN_VOIX_SOURCE
+        cache = config.CHEMIN_VOIX_ETAT
+
+        if cache.exists() and cache.stat().st_mtime >= source.stat().st_mtime:
+            try:
+                return self.modele.get_state_for_audio_prompt(cache)
+
+            except Exception as erreur:
+                # Cache d'une ancienne version de Pocket, par exemple.
+                print(f"[VOIX] Cache de la voix illisible, recalcul : {erreur!r}", flush=True)
+
+        etat = self.modele.get_state_for_audio_prompt(preparer_reference())
+
+        try:
+            export_model_state(etat, cache)
+
+        except Exception as erreur:
+            print(f"[VOIX] Cache de la voix non écrit : {erreur!r}", flush=True)
+
+        return etat
+
+    def generer(self, texte, arret):
+        """
+        Audio en flux (tableaux numpy float32, mono), morceau par morceau.
+        `arret` (threading.Event) interrompt la génération au morceau suivant.
+        Pas utilisable par deux fils à la fois.
+        """
+        for morceau in self.modele.generate_audio_stream(self.etat_voix, texte, stop=arret):
+            yield morceau.detach().float().cpu().numpy().reshape(-1)
+
+
+def preparer_reference():
+    """La voix de la V0 en WAV mono, coupée à 15 s (comme en phase 0)."""
+    import soundfile as sf
+
+    source = config.CHEMIN_VOIX_SOURCE
+    reference = config.CHEMIN_VOIX_REFERENCE
+
+    if reference.exists() and reference.stat().st_mtime >= source.stat().st_mtime:
+        return reference
+
+    audio, frequence = sf.read(str(source), always_2d=True)
+    audio = audio.mean(axis=1)[: int(config.DUREE_REFERENCE_VOIX_S * frequence)]
+    sf.write(str(reference), audio, frequence, subtype="PCM_16")
+
+    print(
+        f"[VOIX] Référence préparée : {reference.name} ({len(audio) / frequence:.1f} s)",
+        flush=True
+    )
+    return reference
+
+
+def charger_moteur():
+    """Le moteur prêt à parler, ou None (Élise répond alors à l'écran seulement)."""
+    moteur = MoteurPocket()
+
+    try:
+        moteur.charger()
+
+    except Exception as erreur:
+        print(
+            f"[VOIX] Pocket TTS indisponible, réponses à l'écran seulement : {erreur!r}",
+            flush=True
+        )
+        return None
+
+    return moteur

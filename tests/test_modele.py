@@ -709,10 +709,11 @@ class TestAnthropic(unittest.TestCase):
     def test_erreur_passagere_reessayee_une_fois(self):
         final = message_final([bloc(type="text", text="OK")])
 
-        with mock.patch.object(anthropic_api.time, "sleep") as pause:
+        # Seul le time de ce module est remplacé (d'autres fils dorment aussi).
+        with mock.patch.object(anthropic_api, "time") as faux_time:
             client = FauxClient([erreur_http(529), FauxFlux([], final)])
             self.assertEqual(self.appeler(client).texte, "OK")
-            pause.assert_called_once_with(anthropic_api.DELAI_NOUVEL_ESSAI)
+            faux_time.sleep.assert_called_once_with(anthropic_api.DELAI_NOUVEL_ESSAI)
 
             client = FauxClient([erreur_http(529), erreur_http(500), FauxFlux([], final)])
             with self.assertRaises(ErreurModeleIndisponible):
@@ -726,7 +727,7 @@ class TestAnthropic(unittest.TestCase):
             FauxFlux([], final),
         ])
 
-        with mock.patch.object(anthropic_api.time, "sleep"):
+        with mock.patch.object(anthropic_api, "time"):
             with self.assertRaises(ErreurModeleIndisponible):
                 self.appeler(client)
 

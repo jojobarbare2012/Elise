@@ -1,7 +1,20 @@
-import re
+"""
+Voix d'Élise : file des phrases, synthèse en flux et lecture, coupables à
+tout moment (étape 1.2).
 
-from queue import Queue
+Chaque phrase est préparée (nombres, heures, unités en lettres, puis
+nettoyage de la V0), synthétisée morceau par morceau et jouée dès le premier
+morceau. interrompre() jette tout ce qui est en attente, arrête la synthèse
+et rend la sortie silencieuse au bloc suivant.
+"""
+
+import re
+import time
+
+from queue import Empty, Queue
 from threading import Thread, Event, Lock
+
+from services.voix.normalisation import normaliser_pour_la_voix
 
 
 EMOJI_PATTERN = re.compile(
@@ -45,11 +58,18 @@ def nettoyer_texte(texte):
         "URL": "U R L",
         "HTML": "H T M L",
         "CSS": "C S S",
+        "CPU": "C P U",
+        "GPU": "G P U",
+        "USB": "U S B",
+        "PDF": "P D F",
+        "PWM": "P W M",
+        "RNP": "R N P",
         "WebSocket": "Web Socket",
     }
 
     for original, remplacement in remplacements.items():
-        texte = texte.replace(original, remplacement)
+        # Mot entier seulement : « RAPIDE » ne contient pas « API ».
+        texte = re.sub(rf"\b{original}\b", remplacement, texte)
 
     texte = re.sub(r"\s+", " ", texte)
     texte = re.sub(r",\s*,+", ",", texte)
@@ -59,112 +79,192 @@ def nettoyer_texte(texte):
 
 class GestionnaireTTS:
     """
-    File de synthèse : génération et lecture en parallèle.
-
-    `moteur` doit fournir generer(texte) -> audio et jouer(audio).
-    Sans moteur (de l'étape 1.0 à l'étape 1.2, Fish Speech retiré et
-    Pocket TTS pas encore branché), les phrases sont ignorées : Élise
-    répond à l'écran seulement.
+    moteur : services.voix.pocket.MoteurPocket (ou None : rien n'est dit).
+    lecteur : services.voix.lecture.LecteurAudio, créé si absent.
     """
 
-    def __init__(self, moteur=None):
-        self.client = moteur
+    PERIODE_VEILLE_S = 0.02
 
-        self.file_tts = Queue()
-        self.file_audio = Queue()
+    def __init__(self, moteur=None, lecteur=None):
+        self.moteur = moteur
+        self.lecteur = lecteur
 
-        self.en_cours = Event()
-
-        # Nombre de phrases envoyées et pas encore terminées
-        # (en attente, en génération ou en lecture).
-        self._verrou_compteur = Lock()
+        self.file_phrases = Queue()
+        self._verrou = Lock()
         self._phrases_restantes = 0
-
-        Thread(
-            target=self._worker_generation,
-            daemon=True
-        ).start()
-
-        Thread(
-            target=self._worker_lecture,
-            daemon=True
-        ).start()
+        # Incrémenté à chaque coupure : les phrases d'avant sont abandonnées.
+        self._generation = 0
+        self._arret_courant = None
+        # Après une coupure, la fin de la réponse coupée n'est pas dite.
+        self._ignorer = False
+        self._debut_attente = None
 
         self.callback_debut_lecture = None
         self.callback_fin_lecture = None
 
-        if self.client is None:
+        # Dernières mesures, en secondes (pour l'essai et les journaux).
+        self.mesures = {"premier_son": [], "coupure": []}
+
+        if self.moteur is None:
             print(
                 "[TTS] Aucun moteur de synthèse : réponses à l'écran seulement.",
                 flush=True
             )
+            return
+
+        if self.lecteur is None:
+            from services.voix.lecture import LecteurAudio
+
+            self.lecteur = LecteurAudio(self.moteur.frequence)
+            self.lecteur.demarrer()
+
+        Thread(target=self._worker_generation, daemon=True).start()
+        Thread(target=self._veille, daemon=True).start()
+
+    # ------------------------------------------------------------
+    # Commandes
+    # ------------------------------------------------------------
 
     def envoyer(self, phrase):
-        if self.client is None:
+        if self.moteur is None or self._ignorer:
             return
 
-        phrase = nettoyer_texte(phrase)
+        texte = nettoyer_texte(normaliser_pour_la_voix(phrase))
 
-        if not phrase:
+        if not texte:
             return
 
-        with self._verrou_compteur:
+        with self._verrou:
             self._phrases_restantes += 1
 
-        self.file_tts.put(phrase)
+            if self._debut_attente is None:
+                self._debut_attente = time.perf_counter()
 
-    def _phrase_terminee(self):
-        with self._verrou_compteur:
-            self._phrases_restantes -= 1
+            self.file_phrases.put((self._generation, texte))
+
+    def nouvelle_reponse(self):
+        """À appeler avant une nouvelle réponse : la voix reparle après une coupure."""
+        self._ignorer = False
+
+    def interrompre(self):
+        """Silence immédiat ; la suite de la réponse en cours n'est pas dite."""
+        if self.moteur is None:
+            return
+
+        with self._verrou:
+            self._generation += 1
+            self._ignorer = True
+            self._phrases_restantes = 0
+            self._debut_attente = None
+
+            if self._arret_courant is not None:
+                self._arret_courant.set()
+
+            while True:
+                try:
+                    self.file_phrases.get_nowait()
+                except Empty:
+                    break
+
+            # Sous le verrou : aucun morceau ne peut s'ajouter après.
+            self.lecteur.vider()
+
+        print("[TTS] Coupure demandée.", flush=True)
 
     def est_occupe(self):
-        with self._verrou_compteur:
+        if self.moteur is None:
+            return False
+
+        with self._verrou:
             restantes = self._phrases_restantes
 
-        return restantes > 0 or self.en_cours.is_set()
+        return restantes > 0 or self.lecteur.reste_a_jouer()
+
+    # ------------------------------------------------------------
+    # Fils de travail
+    # ------------------------------------------------------------
 
     def _worker_generation(self):
         while True:
-            phrase = self.file_tts.get()
+            generation, texte = self.file_phrases.get()
+            arret = Event()
+
+            with self._verrou:
+                if generation != self._generation:
+                    continue
+
+                self._arret_courant = arret
 
             try:
-                audio_wav = self.client.generer(phrase)
-                self.file_audio.put(audio_wav)
+                for morceau in self.moteur.generer(texte, arret):
+                    with self._verrou:
+                        if generation != self._generation:
+                            break
+
+                        self.lecteur.ajouter(morceau)
 
             except Exception as erreur:
-                print(
-                    "[TTS] Erreur génération :",
-                    erreur
-                )
-
-                # Cette phrase ne sera jamais jouée.
-                self._phrase_terminee()
+                print("[TTS] Erreur de synthèse :", repr(erreur), flush=True)
 
             finally:
-                self.file_tts.task_done()
+                with self._verrou:
+                    self._arret_courant = None
 
-    def _worker_lecture(self):
+                    if generation == self._generation:
+                        self._phrases_restantes -= 1
+
+    def _veille(self):
+        """Repère le début et la fin de la parole, et note les mesures."""
+        parle = False
+        debut_son_vu = None
+        coupure_vue = None
+
         while True:
-            audio_wav = self.file_audio.get()
+            time.sleep(self.PERIODE_VEILLE_S)
 
-            self.en_cours.set()
+            debut_son = self.lecteur.instant_debut_son
+            coupure = self.lecteur.duree_derniere_coupure
 
-            try:
-                if self.callback_debut_lecture:
-                    self.callback_debut_lecture()
-
-                self.client.jouer(audio_wav)
-
-            except Exception as erreur:
+            if coupure is not None and coupure is not coupure_vue:
+                coupure_vue = coupure
+                latence = self.lecteur.latence_sortie or 0.0
+                self.mesures["coupure"].append(coupure + latence)
                 print(
-                    "[TTS] Erreur lecture :",
-                    erreur
+                    f"[PERF] Coupure : {coupure * 1000:.0f} ms "
+                    f"+ {latence * 1000:.0f} ms de latence de sortie",
+                    flush=True
                 )
 
-            finally:
-                if self.callback_fin_lecture:
-                    self.callback_fin_lecture()
+            if debut_son is not None and debut_son is not debut_son_vu:
+                debut_son_vu = debut_son
 
-                self.en_cours.clear()
-                self._phrase_terminee()
-                self.file_audio.task_done()
+                with self._verrou:
+                    attente = self._debut_attente
+                    self._debut_attente = None
+
+                if attente is not None and debut_son >= attente:
+                    self.mesures["premier_son"].append(debut_son - attente)
+                    print(
+                        f"[PERF] Premier son : {debut_son - attente:.3f}s",
+                        flush=True
+                    )
+
+                if not parle:
+                    parle = True
+                    self._appeler(self.callback_debut_lecture)
+
+            if parle and not self.est_occupe():
+                parle = False
+
+                with self._verrou:
+                    self._debut_attente = None
+
+                self._appeler(self.callback_fin_lecture)
+
+    @staticmethod
+    def _appeler(callback):
+        if callback:
+            try:
+                callback()
+            except Exception as erreur:
+                print("[TTS] Erreur de callback :", repr(erreur), flush=True)
