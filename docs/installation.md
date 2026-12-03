@@ -1,6 +1,6 @@
 # Installation d'Élise (Windows 11)
 
-Phase 1, étapes 1.0 et 1.1. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
+Phase 1, étapes 1.0 à 1.2. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
 
 ## 1. Prérequis
 
@@ -45,6 +45,26 @@ Sans clé, ou sans Internet, Élise le dit et répond avec le modèle local de s
 
 Il peut être relancé sans risque et ne touche jamais au dossier `data/`.
 
+## 2 ter. Voix (Pocket TTS)
+
+La voix d'Élise est celle de la V0, clonée par Pocket TTS sur le processeur. Le clonage demande un compte Hugging Face ayant accepté les conditions du modèle `kyutai/pocket-tts`. Si tu l'as fait en phase 0, rien à refaire : la connexion vaut pour tout le PC. Sinon (l'installeur le signale) :
+
+1. sur huggingface.co, accepte les conditions de `kyutai/pocket-tts` ;
+2. crée un jeton de type **Read** (paramètres du compte, « Access Tokens ») ;
+3. connecte le PC ; colle le jeton dans le terminal quand il le demande, jamais dans un chat :
+
+```powershell
+.venv\Scripts\hf auth login
+```
+
+Au premier lancement, la voix clonée est calculée puis gardée dans `data/voices/` (fichiers non suivis par Git). Elle est recalculée si `data/voices/voix_elise.wav` change.
+
+Essai de la voix seule, au casque (premier son et coupure mesurés) :
+
+```powershell
+.venv\Scripts\python.exe -m services.voix --essai
+```
+
 ## 3. Lancement
 
 ```powershell
@@ -82,9 +102,11 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 - **Un seul environnement Python** (`.venv`). L'ancien `.venv_tts` ne sert plus et peut être supprimé.
 - **WSL et Fish Speech ne sont plus utilisés.** Le service `fish-elise` peut rester installé dans WSL : Élise ne le démarre plus.
 - **Conversation par l'API Claude** (étape 1.1) au lieu de Qwen 3 14B : la carte graphique est libérée. Le modèle de secours n'est chargé que s'il sert.
-- **Pas de voix jusqu'à l'étape 1.2.** Élise écoute toujours (bouton micro) mais répond à l'écran seulement. Pocket TTS arrive à l'étape 1.2 et demandera un compte Hugging Face ayant accepté les conditions du modèle (voir `phase0/voix/GUIDE.md`).
+- **Voix Pocket TTS** (étape 1.2) au lieu de Fish Speech : sur le processeur, en flux, coupable à tout moment (bouton « Couper la voix » ou touche Échap). L'interface s'ouvre une fois la voix prête. Comme dans la V0, Élise parle en mode vocal ; les messages écrits reçoivent une réponse écrite.
 
 ## 7. En cas de problème
+
+- **Élise ne parle pas.** Le journal `logs/web.log` indique `[VOIX] Pocket TTS indisponible : ...`. Le plus souvent : pas de connexion Hugging Face (section 2 ter), ou conditions du modèle non acceptées.
 
 - **`cublas64_12.dll` ou `cudnn` introuvable au chargement de Whisper.** Whisper (faster-whisper) a besoin des bibliothèques CUDA 12 et cuDNN 9. Elles sont normalement fournies par PyTorch ; sinon, les installer dans `.venv` :
 
@@ -96,7 +118,7 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 
 - **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
 
-## 8. Vérifier une installation neuve (validation des étapes 1.0 et 1.1)
+## 8. Vérifier une installation neuve (validation des étapes 1.0 à 1.2)
 
 1. Cloner le dépôt dans un nouveau dossier.
 2. Lancer `installer.ps1`.

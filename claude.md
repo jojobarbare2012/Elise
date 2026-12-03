@@ -95,8 +95,10 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   `phase0/test_modeles.py` équivalent au passage 5 (0,0047 $ pour 16
   scénarios, cache relu) ; essai réel : Haiku, Sonnet sur demande (cache relu
   dès le 2e message, premier texte 0,7 s), secours hors ligne annoncé.
-- Prochaine étape : **1.2 (voix)** : Pocket TTS en flux, normalisation du
-  texte, lecture coupable.
+- Étape **1.2 (voix)** : écrite (Pocket TTS en flux, normalisation du texte,
+  lecture coupable par bouton et Échap). Reste à valider au casque sur le PC :
+  `python -m services.voix --essai` (premier son, coupure) et une conversation
+  en mode vocal.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -126,9 +128,9 @@ Tauri (src-tauri/src/lib.rs)
           │                        (Haiku, Sonnet sur demande), secours Ollama,
           │                        boucle d'outils, cache, budget, historique
           ├─ services.stt          Whisper medium (CUDA) + Silero VAD
-          ├─ services.tts          GestionnaireTTS : file génération → file lecture,
-          │                        sans moteur depuis le retrait de Fish (étape 1.0) :
-          │                        réponses à l'écran seulement jusqu'à Pocket (1.2)
+          ├─ services.tts          GestionnaireTTS : phrases → normalisation →
+          │                        Pocket TTS en flux (services.voix) → lecture par
+          │                        blocs de 20 ms ; interrompre() coupe tout
           ├─ worker_vocal (thread) micro → STT → Elise → TTS (chacun son tour)
           └─ WebSocket /ws         transcription, reponse, memory_confirmation,
                                    calendrier_modifie, budget
@@ -153,6 +155,12 @@ Repères techniques utiles :
   estimées dans `data/depenses.json`, alerte à 80 %, secours au plafond ou si
   l'API est injoignable. Sonnet si la phrase contient un déclencheur
   (`config.DECLENCHEURS_COMPLEXE`).
+- **Voix** (`services/voix/`) : `normalisation.py` écrit nombres, heures,
+  dates, unités et symboles en lettres (avant `nettoyer_texte` de la V0) ;
+  `pocket.py` charge Pocket TTS et la voix clonée (cache dans `data/voices/`) ;
+  `lecture.py` garde la sortie audio ouverte et la vide à la coupure. Après une
+  coupure, la suite de la réponse n'est pas dite (`nouvelle_reponse()` avant
+  chaque réponse vocale). Essai : `python -m services.voix --essai`.
 - **Mémoire** (`core/memoire.py`, `data/memoire.db`) : souvenirs avec détection de
   doublon et de contradiction, souvenirs remplacés désactivés (historique),
   confirmation pour les souvenirs importants, socle injecté à chaque message,
@@ -206,8 +214,8 @@ Repères techniques utiles :
 - Lancement complet : `npx tauri dev`. Web seul :
   `python -m uvicorn interfaces.web:app --host 127.0.0.1 --port 8000`
   (depuis la racine du projet, pour les imports).
-- Tests : `python -m unittest tests.test_memoire tests.test_modele` (sans
-  réseau ni Ollama ; les tests sur vrais modèles sont sautés s'il est absent).
+- Tests : `python -m unittest tests.test_memoire tests.test_modele tests.test_voix`
+  (sans réseau, ni Ollama, ni carte son ; les tests sur vrais modèles sont sautés s'il est absent).
 - Validation de la couche sur les scénarios de la phase 0 (appels réels,
   quelques centimes) : `python -m phase0.test_modeles --passage 6`.
 

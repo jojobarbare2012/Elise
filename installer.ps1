@@ -60,6 +60,13 @@ Etape "Dépendances Python (requirements.txt)"
 & $Python -m pip install -r requirements.txt
 Executer "installation de requirements.txt"
 
+Etape "Connexion Hugging Face (voix clonée de Pocket TTS)"
+& $Python -c "import sys; from huggingface_hub import get_token; sys.exit(0 if get_token() else 1)"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[INSTALL] Pas de connexion Hugging Face : la voix clonée ne pourra pas être créée." -ForegroundColor Yellow
+    Write-Host "[INSTALL] Lance .venv\Scripts\hf auth login (voir docs/installation.md)." -ForegroundColor Yellow
+}
+
 Etape "Dépendances de l'interface (npm)"
 & npm install
 Executer "npm install"
@@ -76,7 +83,7 @@ foreach ($modele in $ModelesOllama) {
 }
 
 Etape "Vérification des imports"
-& $Python -c "import config, core.elise, core.memoire, services.modele, services.stt, services.tts, modules.taches, modules.calendrier; print('[INSTALL] Imports OK')"
+& $Python -c "import config, core.elise, core.memoire, services.modele, services.stt, services.tts, services.voix.pocket, pocket_tts, modules.taches, modules.calendrier; print('[INSTALL] Imports OK')"
 Executer "import des modules d'Élise"
 
 if (-not (Test-Path ".env") -and -not $env:ANTHROPIC_API_KEY) {
