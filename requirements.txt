@@ -29,6 +29,9 @@ soundfile==0.14.0
 
 # Reconnaissance vocale de la V0 (remplacée à l'étape 1.3)
 faster-whisper==1.2.1
+# PyAV 19 a retiré un paramètre que faster-whisper 1.2.1 utilise pour lire
+# l'audio (« metadata_errors ») : la transcription plantait. 18.1.1 vérifié.
+av==18.1.1
 
 # Détection de parole (gardée de la V0), en version ONNX sur le processeur
 silero-vad[onnx-cpu]==6.3
