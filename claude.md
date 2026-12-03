@@ -111,20 +111,23 @@ boucle vocale, le cœur conversationnel et le calendrier.
 
 ```
 Tauri (src-tauri/src/lib.rs)
- └─ launcher.py            (venv .venv_tts) — orchestre les services
-     ├─ WSL Ubuntu-24.04   maintenu éveillé            [à retirer avec Fish]
-     ├─ Fish Speech (TTS)  systemd dans WSL, :8080     [à remplacer]
+ └─ launcher.py            (venv .venv) — orchestre les services
      ├─ Ollama             :11434, qwen3:14b            [à remplacer par l'API]
-     └─ uvicorn interfaces.web:app  (venv .venv) :8000
+     └─ uvicorn interfaces.web:app  (même venv) 127.0.0.1:8000
           ├─ core.elise.Elise      boucle LLM + outils + streaming
           ├─ services.stt          Whisper medium (CUDA) + Silero VAD
-          ├─ services.tts          GestionnaireTTS : file génération → file lecture
+          ├─ services.tts          GestionnaireTTS : file génération → file lecture,
+          │                        sans moteur depuis le retrait de Fish (étape 1.0) :
+          │                        réponses à l'écran seulement jusqu'à Pocket (1.2)
           ├─ worker_vocal (thread) micro → STT → Elise → TTS (chacun son tour)
           └─ WebSocket /ws         transcription, reponse, memory_confirmation,
                                    calendrier_modifie
 ```
 
 Repères techniques utiles :
+
+- **Configuration** : `config.py` (chemins absolus, hôte et port du serveur,
+  modèles). Les modules lisent ces valeurs au lieu de les écrire en dur.
 
 - **`Elise.repondre()`** : journal → confirmation mémoire en attente → prompt
   (`PROMPT_BASE` + `PROMPT_PERSONNALITE` + contexte temporel en système, souvenirs
@@ -162,19 +165,19 @@ Repères techniques utiles :
 - Calendrier : un événement sur plusieurs jours n'apparaît que le premier jour.
 - Couplage Windows : `netstat`/`taskkill` dans `launcher.py`,
   `modules/applications.py` entièrement Windows.
-- Sécurité : uvicorn sur `0.0.0.0` sans authentification ; CSP Tauri désactivée.
-  En phase 1, n'écouter qu'en local.
-- `tests/test_llm.py` et `tests/test_stream.py` obsolètes ;
-  `services/gestionnaire.py` et `services/vocal.py` vides.
+- Sécurité : serveur sans authentification (limité à `127.0.0.1` depuis
+  l'étape 1.0) ; CSP Tauri désactivée.
+- L'adresse du serveur est écrite en dur dans `interfaces/static/loading.html`
+  (à garder identique à `config.py`).
 
 ## Environnement
 
-- Windows 11 + WSL Ubuntu-24.04 + GPU NVIDIA.
-- Deux venvs non documentés (`.venv` web, `.venv_tts` launcher) ; pas encore de
-  `requirements.txt`.
-- Chemins `data/...` relatifs : lancer depuis la racine du projet.
+- Windows 11 + GPU NVIDIA, Python 3.12. WSL n'est plus utilisé.
+- Installation : **`docs/installation.md`** (script `installer.ps1`, un seul
+  venv `.venv`, `requirements.txt`, torch CUDA 12.8 installé à part).
 - Lancement complet : `npx tauri dev`. Web seul :
-  `python -m uvicorn interfaces.web:app --port 8000`.
+  `python -m uvicorn interfaces.web:app --host 127.0.0.1 --port 8000`
+  (depuis la racine du projet, pour les imports).
 - Tests : `python -m unittest tests.test_memoire` (sans Ollama ; les tests sur
   vrais modèles sont sautés s'il est absent).
 
