@@ -1,13 +1,13 @@
-MODELE_PRINCIPAL = "qwen3:14b"
-
 import json
 import subprocess
 import time
 import urllib.request
 
+import config
 
-URL_OLLAMA = "http://127.0.0.1:11434"
-MODELE_PRINCIPAL = "qwen3:14b"
+
+URL_OLLAMA = config.URL_OLLAMA
+MODELE_PRINCIPAL = config.MODELE_CONVERSATION
 
 # Le prompt et les outils prennent déjà ~4000 tokens : avec les 4096
 # par défaut d'Ollama, l'historique était jeté dès quelques échanges.

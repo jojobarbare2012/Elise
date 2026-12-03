@@ -2,8 +2,10 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import config
 
-CHEMIN_BDD = Path("data/calendrier.db")
+
+CHEMIN_BDD = config.CHEMIN_CALENDRIER
 JOURS_INDEX = {
     "lundi": 0,
     "mardi": 1,

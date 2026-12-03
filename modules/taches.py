@@ -1,6 +1,10 @@
 from . import functions as function
 import difflib
 
+import config
+
+CHEMIN_TACHES = config.CHEMIN_TACHES
+
 
 def outil_ajouter_tache(nom_tache: str, priorite: int) -> str:
     """
@@ -14,9 +18,9 @@ def outil_ajouter_tache(nom_tache: str, priorite: int) -> str:
             Un message indiquant si la tâche a été ajoutée avec succès
             ou si l'ajout a échoué.
     """
-    liste_tache=function.charger_donnees("data/liste_tache.json", [])
+    liste_tache=function.charger_donnees(CHEMIN_TACHES, [])
     if ajouter(liste_tache,nom_tache, priorite):
-        function.sauvegarder_donnees("data/liste_tache.json", liste_tache)
+        function.sauvegarder_donnees(CHEMIN_TACHES, liste_tache)
         return "Tâche ajouté avec succés"
     else:
         return "Tâche non ajouté"
@@ -30,7 +34,7 @@ def outil_lister_taches()-> list:
            Une liste contenant les tâches actuelles avec leur intitulé,
            leur priorité et leur statut.
     """
-    liste_tache = function.charger_donnees("data/liste_tache.json", [])
+    liste_tache = function.charger_donnees(CHEMIN_TACHES, [])
     return montrer(liste_tache)
 
 
@@ -51,17 +55,17 @@ def outil_modifier_statut(nom_tache: str, nouveau_statut: str) -> str:
         Un message indiquant si la modification a réussi,
         si la tâche est introuvable ou si le statut est invalide.
     """
-    liste_tache = function.charger_donnees("data/liste_tache.json", [])
+    liste_tache = function.charger_donnees(CHEMIN_TACHES, [])
     tache=trouver_tache(nom_tache, liste_tache)
     nouveau_statut_normalisation=function.normalisation_choix(nouveau_statut)
     if tache is not None:
         if nouveau_statut_normalisation == "terminé":
             supprimer(liste_tache, nom_tache)
-            function.sauvegarder_donnees("data/liste_tache.json", liste_tache)
+            function.sauvegarder_donnees(CHEMIN_TACHES, liste_tache)
             return "Tâche modifié avec succés"
         if verification_statut(nouveau_statut_normalisation):
             modifier_statut(nouveau_statut_normalisation,tache)
-            function.sauvegarder_donnees("data/liste_tache.json", liste_tache)
+            function.sauvegarder_donnees(CHEMIN_TACHES, liste_tache)
             return "Tâche modifié avec succés"
         else:
             return "Statut invalide"
@@ -82,9 +86,9 @@ def outil_supprimer_tache(nom_tache: str) -> str:
         Un message indiquant si la tâche a été supprimée avec succès
         ou si aucune tâche correspondante n'a été trouvée.
     """
-    liste_tache = function.charger_donnees("data/liste_tache.json", [])
+    liste_tache = function.charger_donnees(CHEMIN_TACHES, [])
     if supprimer(liste_tache,nom_tache):
-        function.sauvegarder_donnees("data/liste_tache.json", liste_tache)
+        function.sauvegarder_donnees(CHEMIN_TACHES, liste_tache)
         return "Tâche supprimé avec succés"
     else:
         return "Tâche non supprimé"

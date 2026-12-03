@@ -6,7 +6,9 @@ import math
 import re
 import time
 
-CHEMIN_BDD = "data/memoire.db"
+import config
+
+CHEMIN_BDD = config.CHEMIN_MEMOIRE
 TYPES_SOUVENIRS = [
     "preference",
     "projet",
@@ -15,7 +17,7 @@ TYPES_SOUVENIRS = [
     "objectif"
 ]
 
-MODELE_MEMOIRE = "qwen3:4b"
+MODELE_MEMOIRE = config.MODELE_MEMOIRE
 
 # Les prompts mémoire font au plus ~1250 tokens (mesuré le 2026-11-20) : 2048
 # suffit et économise ~290 Mo de VRAM face à 4096. En dessous de ~1500,
@@ -26,7 +28,7 @@ CONTEXTE_MEMOIRE = 2048
 # souvenir sort dans le top 5 à 100 % contre 65 % pour nomic-embed-text.
 # Changer de modèle suffit : les souvenirs sont réindexés au démarrage.
 # Certains modèles demandent un préfixe (nomic : "search_document: ").
-MODELE_EMBEDDING = "bge-m3"
+MODELE_EMBEDDING = config.MODELE_EMBEDDING
 PREFIXE_DOCUMENT = ""
 PREFIXE_REQUETE = ""
 

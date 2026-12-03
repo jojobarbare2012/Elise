@@ -27,12 +27,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Lock
 
+import config
+
 from . import applications
 
 
-CHEMIN_CONFIG = Path("data/spotify.json")
-CHEMIN_JETON = Path("data/spotify_jeton.json")
-CHEMIN_MIROIR = Path("data/spotify_miroir.json")
+CHEMIN_CONFIG = config.CHEMIN_SPOTIFY_CONFIG
+CHEMIN_JETON = config.CHEMIN_SPOTIFY_JETON
+CHEMIN_MIROIR = config.CHEMIN_SPOTIFY_MIROIR
 
 NOM_PLAYLIST_MIROIR = "Titres likés (Élise)"
 DESCRIPTION_PLAYLIST_MIROIR = (

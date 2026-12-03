@@ -8,6 +8,12 @@ import torch
 import gc
 from threading import Lock
 
+import config
+
+
+# Contraire à la règle « audio jamais écrit sur le disque » (D100) :
+# disparaît avec la reconnaissance en flux (étape 1.3).
+CHEMIN_CAPTURE = config.DOSSIER_TEMP / "micro_capture.wav"
 
 _stt = None
 _stt_lock = Lock()
@@ -137,7 +143,7 @@ class STT:
         )
 
         write(
-            "data/temp/micro_capture.wav",
+            str(CHEMIN_CAPTURE),
             self.frequence,
             audio
         )
@@ -145,7 +151,7 @@ class STT:
         print("[STT] Transcription Whisper...", flush=True)
 
         segments, _ = self.model.transcribe(
-            "data/temp/micro_capture.wav",
+            str(CHEMIN_CAPTURE),
             language="fr",
             beam_size=5,
             vad_filter=True,

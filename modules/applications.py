@@ -24,10 +24,12 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from threading import Lock
 
+import config
+
 from . import functions as function
 
 
-CHEMIN_SURNOMS = "data/applications.json"
+CHEMIN_SURNOMS = config.CHEMIN_SURNOMS_APPLICATIONS
 
 PRIORITE_SOURCES = {
     "menu": 0,
