@@ -207,9 +207,28 @@ async function mettreAJourEtat() {
     const reponse = await fetch("/etat");
     const donnees = await reponse.json();
     if (donnees.etat in textesEtat){
-        champEtat.textContent = textesEtat[donnees.etat];
+        let texte = textesEtat[donnees.etat];
+
+        // Conversation ouverte : plus besoin de dire « Élise ».
+        if (donnees.etat === "IDLE" && donnees.conversation) {
+            texte = "En conversation";
+        } else if (donnees.etat === "IDLE" && !donnees.ecoute) {
+            texte = "Écoute en pause";
+        }
+
+        champEtat.textContent = texte;
     }
 
+    if (donnees.ecoute !== vocalActif) {
+        afficherBoutonVocal(donnees.ecoute);
+    }
+}
+
+function afficherBoutonVocal(actif) {
+    vocalActif = actif;
+    boutonVocal.textContent = vocalActif
+        ? "Mettre l'écoute en pause"
+        : "Reprendre l'écoute";
 }
 
 
@@ -224,11 +243,7 @@ async function basculerVocal() {
 
     const donnees = await reponse.json();
 
-    vocalActif = donnees.vocal_actif;
-
-    boutonVocal.textContent = vocalActif
-        ? "Désactiver le vocal"
-        : "Activer le vocal";
+    afficherBoutonVocal(donnees.vocal_actif);
 }
 
 boutonVocal.addEventListener("click", basculerVocal);
@@ -269,6 +284,15 @@ socket.addEventListener("message", (event) => {
 
         messagePartiel.textContent = donnees.contenu;
         scrollerEnBas();
+        return;
+    }
+
+    if (donnees.type === "transcription_ignoree") {
+        // Phrase pas adressée à Élise : rien ne reste à l'écran.
+        if (messagePartiel !== null) {
+            messagePartiel.remove();
+            messagePartiel = null;
+        }
         return;
     }
 

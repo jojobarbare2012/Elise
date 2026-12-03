@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 from core.confirmation_vocale import ConfirmationVocale
+from core.dialogue import Dialogue
+from services.ecoute import EcoutePermanente
 from core.elise import Elise, decouper_pour_tts
 from core.journal import apercu
 from modules.applications import lancer_application_locale
@@ -26,7 +28,7 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from queue import Queue
 from fastapi.staticfiles import StaticFiles
-from threading import Thread, Event, Lock
+from threading import Thread, Lock
 from services import stt, tts
 from services.voix.pocket import charger_moteur as charger_moteur_voix
 import asyncio
@@ -96,8 +98,9 @@ assistant = Elise(
 print("[WEB INIT] après Elise", flush=True)
 
 
-vocal_event = Event()
 confirmation_vocale = ConfirmationVocale()
+# Créé plus bas, une fois toutes les fonctions d'envoi définies.
+dialogue = None
 
 
 gestionnaire_tts = tts.GestionnaireTTS(moteur_voix)
@@ -128,29 +131,12 @@ def envoyer_confirmation_memoire(texte):
         "content": texte
     })
 
-    # Lue par worker_vocal, jamais pendant que le micro écoute.
-    if vocal_event.is_set():
+    # Lue à voix haute par le dialogue, quand Élise est libre.
+    if dialogue is not None and dialogue.ecoute_active():
         confirmation_vocale.proposer(
             assistant.id_modification_proposee,
             texte
         )
-
-
-def lire_confirmation_en_attente():
-    texte = confirmation_vocale.prendre(assistant.id_modification_proposee)
-
-    if texte is None:
-        return
-
-    print("[VOCAL] Lecture de la confirmation mémoire", flush=True)
-
-    gestionnaire_tts.nouvelle_reponse()
-
-    for segment in decouper_pour_tts(texte):
-        gestionnaire_tts.envoyer(segment)
-
-    while gestionnaire_tts.est_occupe():
-        time.sleep(0.05)
 
 
 @app.post("/message")
@@ -207,7 +193,9 @@ def recevoir_message_stream(donnees: MessageUtilisateur):
 @app.get("/etat")
 def obtenir_etat():
     return {
-        "etat": assistant.etat.obtenir()
+        "etat": assistant.etat.obtenir(),
+        "conversation": dialogue is not None and dialogue.conversation_ouverte,
+        "ecoute": dialogue is not None and dialogue.ecoute_active(),
     }
 
 
@@ -232,118 +220,6 @@ def route_lister_evenements(
         "evenements": evenements
     }
 
-#thread vocal
-
-def worker_vocal():
-    while True:
-        print("[VOCAL] Worker démarré", flush=True)
-
-        while True:
-            print("[VOCAL] En attente activation", flush=True)
-            vocal_event.wait()
-
-            print("[VOCAL] Activation reçue", flush=True)
-
-            assistant.etat.changer("LISTENING")
-
-            print(
-                "[VOCAL] TTS occupé :",
-                gestionnaire_tts.est_occupe(),
-                flush=True
-            )
-
-            while gestionnaire_tts.est_occupe():
-                time.sleep(0.05)
-
-            print("[VOCAL] TTS libre", flush=True)
-
-            lire_confirmation_en_attente()
-
-            moteur_stt = stt.obtenir()
-
-            print(
-                "[VOCAL] moteur STT :",
-                moteur_stt,
-                flush=True
-            )
-
-            if moteur_stt is None:
-                print("[VOCAL] Aucun moteur STT", flush=True)
-
-                vocal_event.clear()
-                assistant.etat.changer("IDLE")
-                time.sleep(0.2)
-                continue
-
-            try:
-                print("[VOCAL] Entrée dans ecouter()", flush=True)
-
-                message = moteur_stt.ecouter(
-                    stop_event=vocal_event,
-                    interruption=confirmation_vocale.evenement,
-                    sur_texte_partiel=envoyer_transcription_partielle
-                )
-
-                print(
-                    "[VOCAL] Sortie de ecouter() :",
-                    repr(message),
-                    flush=True
-                )
-
-            except Exception as erreur:
-                print(
-                    "[VOCAL] ERREUR STT :",
-                    repr(erreur),
-                    flush=True
-                )
-
-                assistant.etat.changer("IDLE")
-                vocal_event.clear()
-                continue
-
-            if message is None:
-                print("[VOCAL] Écoute annulée", flush=True)
-                assistant.etat.changer("IDLE")
-                continue
-
-            print(
-                f"[PERF] STT terminé : {time.perf_counter():.3f}",
-                flush=True
-            )
-
-            if not vocal_event.is_set():
-                assistant.etat.changer("IDLE")
-                continue
-
-            envoyer_evenement_websocket({
-                "type": "transcription",
-                "contenu": message
-            })
-
-            print("Vous :", apercu(message))
-
-            gestionnaire_tts.nouvelle_reponse()
-
-            try:
-                assistant.repondre(
-                    message,
-                    callback=envoyer_au_tts,
-                    callback_stream=envoyer_reponse_websocket,
-                    callback_confirmation=envoyer_confirmation_memoire,
-                    source="vocal"
-                )
-
-            except Exception as erreur:
-                print("[VOCAL] ERREUR REPONSE :", repr(erreur), flush=True)
-                envoyer_reponse_websocket(f"\n\n*Erreur : {erreur}*")
-                assistant.etat.changer("IDLE")
-
-def envoyer_transcription_partielle(texte):
-    envoyer_evenement_websocket({
-        "type": "transcription_partielle",
-        "contenu": texte
-    })
-
 def envoyer_reponse_websocket(morceau):
 
     envoyer_evenement_websocket({
@@ -351,12 +227,6 @@ def envoyer_reponse_websocket(morceau):
         "contenu": morceau
     })
 
-thread_vocal = Thread(
-    target=worker_vocal,
-    daemon=True
-)
-
-thread_vocal.start()
 
 
 def envoyer_au_tts(phrase):
@@ -421,6 +291,34 @@ abonner_modifications(notifier_calendrier_modifie)
 assistant.couche.abonner(envoyer_evenement_websocket)
 
 
+# Conversation à la voix (étape 1.4) : écoute permanente et dialogue.
+dialogue = Dialogue(
+    assistant,
+    gestionnaire_tts,
+    envoyer_evenement=envoyer_evenement_websocket,
+    envoyer_au_tts=envoyer_au_tts,
+    callback_stream=envoyer_reponse_websocket,
+    callback_confirmation=envoyer_confirmation_memoire,
+    confirmation_vocale=confirmation_vocale,
+    decouper=decouper_pour_tts,
+)
+
+if stt.obtenir() is not None:
+    dialogue.ecoute = EcoutePermanente(
+        stt.obtenir(),
+        sur_debut=dialogue.sur_debut_parole,
+        sur_parole_soutenue=dialogue.sur_parole_soutenue,
+        sur_texte_partiel=dialogue.sur_texte_partiel,
+        sur_phrase=dialogue.sur_phrase,
+    )
+
+    if config.ECOUTE_AU_DEMARRAGE:
+        dialogue.reprendre_ecoute()
+
+else:
+    print("[WEB INIT] Pas d'écoute : la reconnaissance vocale n'a pas démarré.", flush=True)
+
+
 @app.get("/budget")
 def route_budget():
     return assistant.couche.etat_budget()
@@ -433,23 +331,25 @@ def afficher_interface():
     response.headers["Pragma"] = "no-cache"
     return response
 
+@app.get("/vocal")
+def etat_vocal():
+    return {
+        "vocal_actif": dialogue.ecoute_active()
+    }
+
 @app.post("/vocal/activer")
 def active_vocal():
-    vocal_event.set()
-    print("Vocal :", vocal_event.is_set())
+    """Bouton « Reprendre l'écoute »."""
+    dialogue.reprendre_ecoute()
 
     return {
-        "vocal_actif": True
+        "vocal_actif": dialogue.ecoute_active()
     }
 
 @app.post("/vocal/desactiver")
 def desactive_vocal():
-    vocal_event.clear()
-    gestionnaire_tts.interrompre()
-
-    assistant.etat.changer("IDLE")
-
-    print("Vocal :", vocal_event.is_set())
+    """Bouton « Mettre l'écoute en pause » : micro fermé, Élise se tait."""
+    dialogue.pause_ecoute()
 
     return {
         "vocal_actif": False
