@@ -1,0 +1,182 @@
+"""
+Essai de l'écoute (validation de l'étape 1.3), depuis la racine du projet.
+
+    python -m services.essai_ecoute --dossier D:\\EliseV0\\phase0\\stt\\enregistrements
+        Rejoue les dix enregistrements de la phase 0, en temps réel, à travers
+        toute la chaîne (détection de parole, fin de phrase, Parakeet,
+        correction) : taux d'erreur sur les mots et délai après la parole.
+
+    python -m services.essai_ecoute --micro
+        Écoute au micro, phrase après phrase (Ctrl+C pour arrêter).
+
+Les enregistrements restent sur le PC : rien n'est envoyé ni écrit.
+"""
+
+import argparse
+import statistics
+import threading
+import time
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+
+import config
+from services import stt
+
+
+class MicroFichier:
+    """Remplace le micro : délivre un enregistrement en temps réel, puis du silence."""
+
+    def __init__(self, audio, callback, taille_bloc, frequence):
+        self.audio = audio
+        self.callback = callback
+        self.taille_bloc = taille_bloc
+        self.duree_bloc = taille_bloc / frequence
+        self.fini = threading.Event()
+
+    def __enter__(self):
+        threading.Thread(target=self._debiter, daemon=True).start()
+        return self
+
+    def _debiter(self):
+        position = 0
+        prochain = time.perf_counter()
+
+        while not self.fini.is_set():
+            bloc = self.audio[position:position + self.taille_bloc]
+            position += self.taille_bloc
+
+            if len(bloc) < self.taille_bloc:
+                bloc = np.pad(bloc, (0, self.taille_bloc - len(bloc)))
+
+            self.callback(bloc.reshape(-1, 1).astype("float32"), self.taille_bloc, None, None)
+
+            prochain += self.duree_bloc
+            attente = prochain - time.perf_counter()
+            if attente > 0:
+                time.sleep(attente)
+
+    def __exit__(self, *arguments):
+        self.fini.set()
+
+
+def charger(chemin, frequence):
+    import soundfile as sf
+
+    audio, frequence_fichier = sf.read(str(chemin), dtype="float32", always_2d=True)
+    audio = audio.mean(axis=1)
+
+    if frequence_fichier != frequence:
+        duree = len(audio) / frequence_fichier
+        temps = np.arange(len(audio)) / frequence_fichier
+        audio = np.interp(np.arange(int(duree * frequence)) / frequence, temps, audio)
+
+    # Un peu de silence avant, comme quand Élise attend qu'on parle.
+    return np.concatenate([np.zeros(frequence // 2), audio]).astype("float32")
+
+
+def essai_enregistrements(moteur, dossier):
+    from phase0.test_stt import PHRASES, taux_erreur_mots
+
+    lignes = []
+
+    for index, phrase in enumerate(PHRASES, start=1):
+        chemin = Path(dossier) / f"phrase_{index:02d}.wav"
+
+        if not chemin.exists():
+            print(f"[ESSAI] {chemin} introuvable, phrase ignorée.")
+            continue
+
+        audio = charger(chemin, moteur.frequence)
+        actif = threading.Event()
+        actif.set()
+
+        def faux_micro(callback, **options):
+            return MicroFichier(audio, callback, moteur.taille_bloc, moteur.frequence)
+
+        with mock.patch.object(stt.sd, "InputStream", faux_micro):
+            texte = moteur.ecouter(stop_event=actif) or ""
+
+        mesure = moteur.derniere_mesure or {}
+        lignes.append({
+            "index": index,
+            "reference": phrase["texte"],
+            "texte": texte,
+            "brut": mesure.get("texte_brut", ""),
+            "erreur": taux_erreur_mots(phrase["texte"], texte),
+            "erreur_brute": taux_erreur_mots(phrase["texte"], mesure.get("texte_brut", "")),
+            "apres_parole": mesure.get("apres_parole"),
+            "transcription": mesure.get("transcription"),
+        })
+
+    print("\n=== RÉSULTATS ===")
+
+    for ligne in lignes:
+        print(
+            f"\n{ligne['index']:2d}. attendu : {ligne['reference']}\n"
+            f"    entendu : {ligne['texte']}\n"
+            f"    erreur {ligne['erreur'] * 100:.0f} % | texte prêt "
+            f"{ligne['apres_parole'] or 0:.2f} s après la parole "
+            f"(transcription {ligne['transcription'] or 0:.2f} s)"
+        )
+
+        if ligne["brut"] != ligne["texte"]:
+            print(f"    avant correction : {ligne['brut']}")
+
+    if not lignes:
+        return
+
+    def moyenne(cle):
+        return statistics.mean(ligne[cle] for ligne in lignes) * 100
+
+    delais = [ligne["apres_parole"] for ligne in lignes if ligne["apres_parole"] is not None]
+    calculs = [ligne["transcription"] for ligne in lignes if ligne["transcription"] is not None]
+
+    print(
+        f"\nErreur sur les mots : {moyenne('erreur'):.1f} % après correction "
+        f"({moyenne('erreur_brute'):.1f} % avant), phase 0 : 20,5 % brut"
+    )
+    print(
+        f"Texte prêt après la fin de la parole : médiane {statistics.median(delais):.2f} s "
+        f"(dont {config.FIN_DE_PHRASE_S} s de silence attendu ; V0 : 1,3 s + Whisper)"
+    )
+    print(f"Transcription seule : médiane {statistics.median(calculs):.2f} s")
+
+
+def essai_micro(moteur):
+    actif = threading.Event()
+    actif.set()
+
+    print("[ESSAI] Parle, puis attends le texte. Ctrl+C pour arrêter.\n")
+
+    try:
+        while True:
+            texte = moteur.ecouter(
+                stop_event=actif,
+                sur_texte_partiel=lambda partiel: print(f"   … {partiel}", flush=True),
+            )
+            mesure = moteur.derniere_mesure or {}
+            print(f"=> {texte}  ({mesure.get('apres_parole', 0):.2f} s après la parole)\n", flush=True)
+
+    except KeyboardInterrupt:
+        print("\n[ESSAI] Fin.")
+
+
+def main():
+    analyseur = argparse.ArgumentParser(description="Essai de l'écoute d'Élise.")
+    analyseur.add_argument("--dossier", default="phase0/stt/enregistrements",
+                           help="dossier des enregistrements de la phase 0")
+    analyseur.add_argument("--micro", action="store_true", help="essai en direct au micro")
+    arguments = analyseur.parse_args()
+
+    moteur = stt.STT()
+
+    if arguments.micro:
+        essai_micro(moteur)
+    else:
+        essai_enregistrements(moteur, arguments.dossier)
+
+
+if __name__ == "__main__":
+    main()
