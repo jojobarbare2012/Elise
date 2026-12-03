@@ -217,7 +217,8 @@ class TestInterruption(AvecDialogue):
         self.dialogue.sur_parole_soutenue(time.perf_counter() - 0.3)
 
         self.assertEqual(self.tts.coupures, 1)
-        self.assertEqual(self.assistant.annulations, 1)
+        # L'annulation part dans un fil à part (l'écoute ne bloque jamais).
+        self.assertTrue(attendre(lambda: self.assistant.annulations == 1))
         self.assertGreaterEqual(self.dialogue.mesures["interruption"][0], 0.3)
         self.assertIn("interruption", self.types())
 

@@ -211,6 +211,10 @@ VITESSE_VOIX = 1.15
 # hors latence du périphérique.
 DUREE_BLOC_AUDIO_S = 0.02
 
+# À la coupure, la voix s'éteint en fondu au lieu de s'arrêter net (jugée
+# trop brutale le 2026-12-03). 0 = coupure sèche.
+DUREE_FONDU_COUPURE_S = 0.12
+
 
 # ------------------------------------------------------------
 # Historique de conversation

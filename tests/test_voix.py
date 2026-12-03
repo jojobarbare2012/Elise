@@ -184,6 +184,20 @@ class TestLecteur(unittest.TestCase):
         self.assertEqual(self.bloc().sum(), 0.0)
         self.assertIsNotNone(self.lecteur.duree_derniere_coupure)
 
+    def test_coupure_en_fondu(self):
+        self.lecteur.ajouter(np.ones(500, dtype="float32"))
+        self.bloc()
+
+        self.lecteur.vider(duree_fondu=0.04)   # 40 échantillons à 1000 Hz
+
+        premier = self.bloc()
+        second = self.bloc()
+        self.assertAlmostEqual(premier[0], 1.0, places=2)
+        self.assertTrue(all(np.diff(np.concatenate([premier, second])) <= 1e-6))
+        self.assertAlmostEqual(second[-1], 0.0, places=2)
+        self.assertEqual(self.bloc().sum(), 0.0)
+        self.assertFalse(self.lecteur.reste_a_jouer())
+
     def test_silence_sans_audio(self):
         self.assertEqual(self.bloc().sum(), 0.0)
         self.assertIsNone(self.lecteur.instant_debut_son)

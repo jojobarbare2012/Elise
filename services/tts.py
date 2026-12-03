@@ -14,6 +14,7 @@ import time
 from queue import Empty, Queue
 from threading import Thread, Event, Lock
 
+import config
 from services.voix.normalisation import normaliser_pour_la_voix
 
 
@@ -167,7 +168,7 @@ class GestionnaireTTS:
                     break
 
             # Sous le verrou : aucun morceau ne peut s'ajouter après.
-            self.lecteur.vider()
+            self.lecteur.vider(config.DUREE_FONDU_COUPURE_S)
 
         print("[TTS] Coupure demandée.", flush=True)
 
@@ -231,7 +232,8 @@ class GestionnaireTTS:
                 self.mesures["coupure"].append(coupure + latence)
                 print(
                     f"[PERF] Coupure : {coupure * 1000:.0f} ms "
-                    f"+ {latence * 1000:.0f} ms de latence de sortie",
+                    f"+ {latence * 1000:.0f} ms de latence de sortie "
+                    f"(puis fondu de {config.DUREE_FONDU_COUPURE_S * 1000:.0f} ms)",
                     flush=True
                 )
 

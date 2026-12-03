@@ -173,7 +173,9 @@ class Dialogue:
 
     def interrompre(self, instant_debut_parole=None):
         self.tts.interrompre()
-        self.assistant.annuler()
+        # Hors du fil d'écoute : fermer la connexion au modèle peut attendre
+        # un moment, et l'écoute ne doit jamais rester bloquée.
+        Thread(target=self.assistant.annuler, daemon=True).start()
 
         if instant_debut_parole is not None:
             delai = time.perf_counter() - instant_debut_parole

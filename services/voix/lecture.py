@@ -66,12 +66,39 @@ class LecteurAudio:
             self._morceaux.append(audio)
             self._restants += len(audio)
 
-    def vider(self):
-        """Coupe : ce qui reste à jouer est jeté, le prochain bloc est silencieux."""
+    def vider(self, duree_fondu=0.0):
+        """
+        Coupe : ce qui reste à jouer est jeté. Avec un fondu, les
+        `duree_fondu` secondes suivantes sont gardées et s'éteignent
+        progressivement (moins brutal qu'un arrêt net).
+        """
+        import numpy as np
+
         with self._verrou:
+            a_garder = int(self.frequence * duree_fondu)
+            gardes = []
+            pris = 0
+
+            for numero, morceau in enumerate(self._morceaux):
+                if pris >= a_garder:
+                    break
+
+                debut = self._position if numero == 0 else 0
+                partie = morceau[debut:debut + a_garder - pris]
+                gardes.append(partie)
+                pris += len(partie)
+
             self._morceaux.clear()
             self._position = 0
             self._restants = 0
+
+            if pris:
+                fondu = np.concatenate(gardes).astype(np.float32)
+                # Courbe en cosinus : douce au début comme à la fin.
+                fondu *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, len(fondu)))).astype(np.float32)
+                self._morceaux.append(fondu)
+                self._restants = len(fondu)
+
             self._coupure_demandee = time.perf_counter()
 
     def reste_a_jouer(self):
