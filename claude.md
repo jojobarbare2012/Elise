@@ -55,11 +55,22 @@ terminal, le niveau s'applique commande par commande.
   couper la réflexion pour gagner en vitesse. Accès par **clé API** (l'abonnement Claude Pro ne sert pas au
   fonctionnement d'Élise). Toujours derrière une **couche d'abstraction** : aucun
   appel direct à un fournisseur depuis le cœur.
+- **Prompt** : `docs/phase1/prompt_elise.md` (validé, 30/32 sur Haiku). Partie
+  fixe mise en cache ; heure et contexte du moment **après** le point de cache.
 - **Budget** : quelques euros par mois, plafond 20 € (atelier compris), alerte à
-  80 %, puis bascule sur un **modèle local de secours**.
-- **Voix** : reconnaissance, synthèse, détection de parole et identification
-  tournent **en local** sur le PC. Moteurs choisis en phase 0 (test d'écoute).
-  Voix féminine, posée, chaleureuse ; chuchote la nuit.
+  80 %, puis bascule sur le **modèle de secours : ministral-3:8b** (Ollama), au
+  **rôle restreint** (conversation courte et commandes simples ; pas de réponse
+  factuelle, technique ou de sécurité). Alertes de danger : messages prédéfinis
+  déclenchés par mots-clés, indépendants du modèle.
+- **Voix (synthèse)** : **Pocket TTS** (Kyutai), voix de la V0 clonée, **sur le
+  processeur**, en flux (premier son ≈ 0,08 s). Nombres écrits en toutes lettres
+  avant la synthèse. La nuit : voix basse (vrai chuchotement reporté).
+  Le clonage exige un compte Hugging Face ayant accepté les conditions du modèle.
+- **Reconnaissance vocale** : **Parakeet TDT 0.6B v3** (onnx-asr) **sur le
+  processeur** (13 % d'erreur avec le micro de Jonathan, contre 24 % pour le
+  Whisper de la V0), suivie d'une couche de correction (commandes courtes par
+  ressemblance, vocabulaire de Jonathan). Alternative : Whisper large-v3-turbo
+  sur la carte graphique. Détection de parole : Silero (V0).
 - **Destinataire** : « Élise » en début de phrase ouvre l'échange, puis la
   conversation reste ouverte tant que le contexte s'enchaîne.
 - **Agenda** : Google Agenda via une interface standard. Rendez-vous sensibles :
@@ -75,19 +86,20 @@ terminal, le niveau s'applique commande par commande.
 
 ## Phase en cours
 
-**Phase 0 : audit et tests préalables.** Aucune ligne de code de la nouvelle
-architecture avant la fin de cette phase.
+**Phase 1 : conversation vocale rapide et fluide**, qu'on peut interrompre.
+Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**. On commence par
+l'**étape 1.0 (socle)** : `requirements.txt`, configuration centrale,
+environnement Windows documenté, serveur limité à la machine locale, Fish et
+WSL retirés de la chaîne vocale.
 
-- Audit de la V0 : **fait** (chapitre 10, section 2).
-- Test des modèles : **fait** (`phase0/test_modeles.py`, résultats dans
-  `phase0/resultats/`).
-- À faire : test d'écoute des voix locales en français, test de l'atelier
-  (Haiku contre Sonnet), mesure de la VRAM, choix du moteur de reconnaissance en
-  flux continu et du modèle de secours.
+- Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
+  `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
+- Tester la phase 1 **au casque** d'abord (pas encore de suppression d'écho).
+- Ne pas anticiper la phase 2 (mémoire) ni la phase 3 (actions) : la mémoire et
+  les outils de la V0 sont réutilisés tels quels, sans régression.
 
-Ensuite : **phase 1** conversation vocale rapide et fluide, **phase 2** mémoire,
-**phase 3** actions de base (applications, agenda, tâches). Détail et critères
-de validation : chapitre 10.
+Ensuite : **phase 2** mémoire, **phase 3** actions de base (applications,
+agenda, tâches). Détail : chapitre 10.
 
 ## Code actuel (V0)
 
