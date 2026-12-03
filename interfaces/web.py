@@ -28,10 +28,12 @@ from fastapi.staticfiles import StaticFiles
 from threading import Thread, Event, Lock
 from services import stt, tts
 import asyncio
-from services import fish, ollama
+from services import ollama
 from fastapi import WebSocket, WebSocketDisconnect
 import time
 import sys
+
+import config
 
 sys.stdout.reconfigure(
     encoding="utf-8",
@@ -56,7 +58,7 @@ async def desactiver_cache_dev(request, call_next):
     return response
 app.mount(
     "/static",
-    StaticFiles(directory="interfaces/static"),
+    StaticFiles(directory=config.DOSSIER_STATIC),
     name="static",
 )
 
@@ -67,7 +69,7 @@ if not stt.demarrer():
 print("[WEB INIT] avant Elise", flush=True)
 
 assistant = Elise(
-    "qwen3:14b",
+    config.MODELE_CONVERSATION,
     [
         lancer_application_locale,
         outil_ajouter_tache,
@@ -419,7 +421,7 @@ abonner_modifications(notifier_calendrier_modifie)
 
 @app.get("/")
 def afficher_interface():
-    response = FileResponse("interfaces/static/index.html")
+    response = FileResponse(config.DOSSIER_STATIC / "index.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return response
@@ -478,32 +480,6 @@ async def websocket_endpoint(websocket: WebSocket):
 @app.get("/health")
 def health():
     return {"status": "ok"}
-
-@app.get("/services/fish")
-def etat_fish():
-    return {
-        "service": "fish",
-        "actif": fish.est_actif()
-    }
-
-@app.post("/services/fish/demarrer")
-def route_demarrer_fish():
-    succes = fish.demarrer()
-
-    return {
-        "service": "fish",
-        "actif": succes
-    }
-
-
-@app.post("/services/fish/arreter")
-def route_arreter_fish():
-    succes = fish.arreter()
-
-    return {
-        "service": "fish",
-        "actif": False if succes else fish.est_actif()
-    }
 
 @app.get("/services/whisper")
 def etat_whisper():

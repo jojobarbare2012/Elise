@@ -1,12 +1,6 @@
 import { marked } from "./marked.esm.js";
 
 creerControleService(
-    "fish",
-    "fish-dot",
-    "fish-toggle"
-);
-
-creerControleService(
     "whisper",
     "whisper-dot",
     "whisper-toggle"

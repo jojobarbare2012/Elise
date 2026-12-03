@@ -1,14 +1,7 @@
-import io
-import json
-import urllib.request
-import time
 import re
 
 from queue import Queue
 from threading import Thread, Event, Lock
-
-import sounddevice as sd
-from scipy.io.wavfile import read
 
 
 EMOJI_PATTERN = re.compile(
@@ -26,51 +19,6 @@ EMOJI_PATTERN = re.compile(
     "]+",
     flags=re.UNICODE,
 )
-
-
-class TTSClient:
-    def __init__(self, url="http://127.0.0.1:8080/tts"):
-        self.url = url
-
-    def generer(self, texte):
-        debut = time.perf_counter()
-
-        donnees = json.dumps({
-            "text": texte
-        }).encode("utf-8")
-
-        requete = urllib.request.Request(
-            self.url,
-            data=donnees,
-            headers={
-                "Content-Type": "application/json"
-            },
-            method="POST"
-        )
-
-        with urllib.request.urlopen(
-            requete,
-            timeout=60
-        ) as reponse:
-            temps_headers = time.perf_counter() - debut
-            audio_wav = reponse.read()
-
-        temps_total = time.perf_counter() - debut
-
-        print(
-            f"[PERF TTS] headers : {temps_headers:.3f}s | "
-            f"audio complet : {temps_total:.3f}s"
-        )
-
-        return audio_wav
-
-    def jouer(self, audio_wav):
-        fichier_audio = io.BytesIO(audio_wav)
-
-        frequence, audio = read(fichier_audio)
-
-        sd.play(audio, frequence)
-        sd.wait()
 
 
 def nettoyer_texte(texte):
@@ -110,8 +58,17 @@ def nettoyer_texte(texte):
 
 
 class GestionnaireTTS:
-    def __init__(self):
-        self.client = TTSClient()
+    """
+    File de synthèse : génération et lecture en parallèle.
+
+    `moteur` doit fournir generer(texte) -> audio et jouer(audio).
+    Sans moteur (de l'étape 1.0 à l'étape 1.2, Fish Speech retiré et
+    Pocket TTS pas encore branché), les phrases sont ignorées : Élise
+    répond à l'écran seulement.
+    """
+
+    def __init__(self, moteur=None):
+        self.client = moteur
 
         self.file_tts = Queue()
         self.file_audio = Queue()
@@ -136,7 +93,16 @@ class GestionnaireTTS:
         self.callback_debut_lecture = None
         self.callback_fin_lecture = None
 
+        if self.client is None:
+            print(
+                "[TTS] Aucun moteur de synthèse : réponses à l'écran seulement.",
+                flush=True
+            )
+
     def envoyer(self, phrase):
+        if self.client is None:
+            return
+
         phrase = nettoyer_texte(phrase)
 
         if not phrase:

@@ -50,7 +50,7 @@ pub fn run() {
 
                 let (mut rx, child) = shell
                     .command(
-                        racine_projet().join(".venv_tts").join("Scripts").join("python.exe")
+                        racine_projet().join(".venv").join("Scripts").join("python.exe")
                     )
                     .args([
                         "-u".to_string(),

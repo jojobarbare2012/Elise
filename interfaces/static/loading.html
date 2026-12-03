@@ -58,7 +58,6 @@
     <div class="console">
         <h1>&gt; Démarrage d'Élise</h1>
 
-        <p id="fish" class="service waiting">Fish Speech : WAITING</p>
         <p id="ollama" class="service waiting">Ollama : WAITING</p>
         <p id="qwen" class="service waiting">Qwen : WAITING</p>
         <p id="web" class="service waiting">Serveur Élise : WAITING</p>
@@ -66,7 +65,6 @@
 
     <script>
         const noms = {
-            fish: "Fish Speech",
             ollama: "Ollama",
             qwen: "Qwen",
             web: "Serveur Élise"
@@ -94,6 +92,7 @@
             ligne.textContent = `${noms[service]} : ${statut}`;
 
             if (service === "web" && statut === "READY") {
+                // Doit correspondre à HOTE_WEB et PORT_WEB de config.py.
                 setTimeout(() => {
                     window.location.href = "http://127.0.0.1:8000/";
                 }, 800);

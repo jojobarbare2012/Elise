@@ -1,23 +1,25 @@
 import subprocess
+import sys
 import time
 import urllib.request, urllib.error
-from services import fish
 from services import ollama
 import webbrowser
 import threading
 import os
-from pathlib import Path
 
-RACINE_PROJET = Path(__file__).resolve().parent
+import config
 
-DOSSIER_DATA = RACINE_PROJET / "data"
-DOSSIER_LOGS = RACINE_PROJET / "logs"
+RACINE_PROJET = config.RACINE_PROJET
 
-FICHIER_SHUTDOWN = DOSSIER_DATA / "shutdown.flag"
+DOSSIER_LOGS = config.DOSSIER_LOGS
 
-PYTHON_WEB = RACINE_PROJET / ".venv" / "Scripts" / "python.exe"
+FICHIER_SHUTDOWN = config.FICHIER_ARRET
 
-FICHIER_LOG = DOSSIER_LOGS / "web.log"
+# Un seul environnement (.venv) : le serveur web tourne avec le même
+# Python que le lanceur.
+PYTHON_WEB = sys.executable
+
+FICHIER_LOG = config.FICHIER_LOG_WEB
 
 
 demande_arret = threading.Event()
@@ -25,18 +27,6 @@ demande_arret = threading.Event()
 DOSSIER_LOGS.mkdir(exist_ok=True)
 
 print("Launcher démarré.")
-
-def garder_wsl_actif():
-    return subprocess.Popen([
-        "wsl",
-        "-d",
-        "Ubuntu-24.04",
-        "bash",
-        "-lc",        "while true; do sleep 3600; done"
-    ])
-
-
-processus_wsl = garder_wsl_actif()
 
 
 
@@ -59,9 +49,9 @@ def lancer_web():
             "uvicorn",
             "interfaces.web:app",
             "--host",
-            "0.0.0.0",
+            config.HOTE_WEB,
             "--port",
-            "8000",
+            str(config.PORT_WEB),
             "--no-access-log"
         ],
         cwd=RACINE_PROJET,
@@ -75,7 +65,7 @@ def lancer_web():
     return processus
 
 def attendre_web(processus):
-    url = "http://127.0.0.1:8000/health"
+    url = f"{config.URL_WEB}/health"
     debut = time.perf_counter()
     print(f"[DEBUG] Web lancé PID={processus.pid}", flush=True)
 
@@ -105,7 +95,7 @@ def attendre_web(processus):
             time.sleep(1)
 
 def web_est_pret():
-    url = "http://127.0.0.1:8000/health"
+    url = f"{config.URL_WEB}/health"
     try:
         with urllib.request.urlopen(url, timeout=1) as reponse:
             return reponse.status == 200
@@ -149,7 +139,7 @@ def trouver_pids_ecoute(sortie_netstat, port):
     return pids
 
 
-def arreter_port_8000():
+def arreter_port_web():
     try:
         sortie = subprocess.check_output(
             ["netstat", "-ano"],
@@ -157,10 +147,10 @@ def arreter_port_8000():
             errors="replace"
         )
 
-        pids = trouver_pids_ecoute(sortie, 8000)
+        pids = trouver_pids_ecoute(sortie, config.PORT_WEB)
 
         if not pids:
-            print("Aucun serveur web actif sur le port 8000.", flush=True)
+            print(f"Aucun serveur web actif sur le port {config.PORT_WEB}.", flush=True)
             return False
 
         for pid in pids:
@@ -184,7 +174,7 @@ def arreter_port_8000():
         return False
 
 def ouvrir_interface():
-    webbrowser.open("http://127.0.0.1:8000/")
+    webbrowser.open(f"{config.URL_WEB}/")
 
 
 def arreter_processus(processus, nom):
@@ -209,26 +199,6 @@ def arret_demande():
 if os.path.exists(FICHIER_SHUTDOWN):
     os.remove(FICHIER_SHUTDOWN)
 
-if fish.est_actif():
-    print("Fish déjà actif.")
-    print("[SETUP] fish READY", flush=True)
-
-else:
-    print("[SETUP] fish STARTING", flush=True)
-
-    if fish.demarrer():
-        print("[SETUP] fish READY", flush=True)
-
-    else:
-        print("[SETUP] fish ERROR", flush=True)
-"""
-print("[SETUP] fish WARMING", flush=True)
-
-if chauffer_fish():
-    print("[SETUP] fish HOT", flush=True)
-else:
-    print("[SETUP] fish WARMUP ERROR", flush=True)
-"""
 if ollama.est_actif():
     print("Ollama déjà actif.")
     print("[SETUP] ollama READY", flush=True)
@@ -285,7 +255,7 @@ finally:
     print("Nettoyage des services...", flush=True)
 
     arreter_processus(processus_web, "serveur web")
-    arreter_port_8000()
+    arreter_port_web()
     ollama.decharger_modele()
 
     if os.path.exists(FICHIER_SHUTDOWN):
