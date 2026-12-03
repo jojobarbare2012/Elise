@@ -8,8 +8,8 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase (ch
 | Modèles de conversation (Haiku, Sonnet) | **Fait** : Haiku avec réflexion pour la conversation, Sonnet pour le complexe (D130) | `phase0/test_modeles.py`, résultats dans `resultats/` |
 | Voix (synthèse vocale) | **Fait** : Pocket TTS, modèle standard, avec clonage (D131, D132) ; voix basse la nuit, vrai chuchotement reporté (D133) | `voix/GUIDE.md` |
 | Reconnaissance vocale | **Fait** : Parakeet v3 sur le processeur (D134) | `stt/GUIDE.md`, analyse dans `resultats/` |
-| Modèle local de secours | **Prêt à lancer** | Section ci-dessous |
-| Prompt de la phase 1 sur Haiku | **Prêt à lancer** (moins d'un centime) | `python -m phase0.test_modeles --passage 5` |
+| Modèle local de secours | **Fait** : ministral-3:8b, rôle restreint (D136) | Section ci-dessous |
+| Prompt de la phase 1 sur Haiku | **Fait** : 30/32, validé (D135) | `python -m phase0.test_modeles --passage 5` |
 | Atelier (Haiku contre Sonnet sur un vrai chapitre) | À préparer | — |
 | Mémoire graphique | Se mesure avec les tests ci-dessus (la voix tourne sur le processeur) | — |
 

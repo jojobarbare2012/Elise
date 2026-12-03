@@ -1,6 +1,6 @@
 # 08 — Architecture technique
 
-> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D134 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D136 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
 > Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
@@ -30,6 +30,8 @@
 - **Abonnement Claude Pro :** il sert à la conception et au développement, pas au fonctionnement d'Élise. Anthropic demande d'utiliser une clé API pour les applications ; l'API est facturée à part. *(constat issu de la documentation officielle)*
 - **Offres gratuites d'autres fournisseurs** (Gemini, Groq, Mistral) : utilisables en complément ou en repli grâce à la couche d'abstraction, pas comme fondation (limites changeantes, conditions sur les données). *(validé, D127)*
 - **Données sensibles :** jamais envoyées au modèle distant ; traitées par le modèle local. *(D48)*
+- **Modèle de secours : ministral-3:8b** (Mistral, via Ollama), testé en phase 0 contre qwen3:4b et qwen3.5:4b. Rapide et naturel, mais nettement moins fiable : **rôle restreint** en mode secours (conversation courte, commandes simples) ; pour une question factuelle, technique ou de sécurité, Élise dit qu'elle ne peut pas répondre de façon fiable. Les **alertes de danger** ne dépendent pas de lui : messages prédéfinis déclenchés par des mots-clés. qwen3:4b reste utilisé pour l'extraction de la mémoire (sortie structurée), pas pour la conversation. *(D136)*
+- **Prompt de la phase 1 validé** : `docs/phase1/prompt_elise.md` (30/32 sur Haiku en phase 0). *(D135)*
 - **Atelier :** même enveloppe budgétaire que le reste d'Élise, alerte commune. Sonnet par défaut, Haiku là où il suffit, Opus seulement à la demande. *(D120)* Répartition proposée, à confirmer par test : Haiku pour les cartes ciblées (extraction depuis un cours fourni, forme vérifiée par le code) ; Sonnet pour la transcription de cours, les QCM et la relecture, où une erreur serait apprise. *(validé, D127)*
 
 Coûts mesurés en phase 0 : environ 0,0003 $ par échange avec Haiku (cache compris) et 0,011 $ par tâche avec Sonnet. Pour 200 échanges et une dizaine de tâches complexes par jour : environ 5 $ par mois. *(mesure phase 0, à confirmer en usage réel)*
@@ -98,7 +100,6 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 | Vrai chuchotement de nuit (reporté, D133) | Après la phase 1 |
 | Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
 | Charge du processeur : reconnaissance vocale et voix ensemble | Phase 1 |
-| Choix du modèle local de secours | 10 |
 | Mode léger : liste d'applications ou détection de l'usage de la carte graphique ? | 10 |
 | Protocole et matériel de domotique (lumière, hi-fi) | 06 |
 | Validation des objectifs de performance | 10 |

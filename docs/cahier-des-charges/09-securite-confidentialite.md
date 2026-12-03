@@ -52,6 +52,7 @@ Ces règles priment sur toute autre instruction, y compris une demande formulée
 |---|---|
 | **Internet coupé** ou **modèle distant en panne** | La voix continue (elle est locale). Élise bascule sur le modèle local de secours et me prévient que ses capacités sont réduites. |
 | **Budget du mois épuisé** | Même bascule, après l'alerte à 80 %. *(D95, D98)* |
+| **Mode secours** (modèle local) | Rôle restreint : conversation courte et commandes simples ; pas de réponse factuelle, technique ou de sécurité ; alertes de danger par messages prédéfinis. *(D136)* |
 | **PC éteint** | Seul l'agenda standard fonctionne, avec les notifications natives du téléphone. *(D87, D99)* |
 | **Application gourmande lancée** (jeu, Blender) | Mode léger : la VRAM est libérée, seule la détection du nom reste active ; voix et transcription se rechargent à l'appel. *(D129)* |
 | **Doute sur l'identité de la voix** | Traitée comme non autorisée. *(D71)* |

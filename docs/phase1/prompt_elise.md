@@ -1,6 +1,6 @@
 # Prompt d'Élise — version de la phase 1
 
-> **Statut : brouillon, à valider par Jonathan.** Assemblé à partir de ce qui a été testé et validé en phase 0 (passage 2, configuration A, 31/32 ; D130) : la personnalité de la V0 (`core/personnalite.py`), les compléments du cahier des charges et les exemples complémentaires, **plus** les trois corrections tirées des tests. Ce qui est nouveau par rapport au prompt testé est signalé par *(nouveau)*.
+> **Statut : validé (D135), 30/32 sur Haiku au passage 5 de la phase 0.** Assemblé à partir de ce qui a été testé et validé en phase 0 (passage 2, configuration A, 31/32 ; D130) : la personnalité de la V0 (`core/personnalite.py`), les compléments du cahier des charges et les exemples complémentaires, **plus** les trois corrections tirées des tests. Ce qui est nouveau par rapport au prompt testé est signalé par *(nouveau)*.
 
 ## Organisation
 
