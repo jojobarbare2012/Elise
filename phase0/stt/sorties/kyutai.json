@@ -1,0 +1,88 @@
+{
+  "moteur": "kyutai",
+  "date": "2026-12-03T04:27",
+  "chargement_s": 29.0,
+  "vram_mo": 2506,
+  "mesures": [
+    {
+      "phrase": 1,
+      "reference": "Élise, ajoute un rendez-vous chez le dentiste mardi prochain à 14 heures.",
+      "transcription": "It is a good amount of use in the autism, 90% of it was",
+      "erreur_mots": 1.231,
+      "calcul_s": 2.974,
+      "audio_s": 5.95
+    },
+    {
+      "phrase": 2,
+      "reference": "Ouvre VS Code et lance le terminal.",
+      "transcription": "",
+      "erreur_mots": 1.0,
+      "calcul_s": 2.123,
+      "audio_s": 4.0
+    },
+    {
+      "phrase": 3,
+      "reference": "Le ressort fait 800 newtons par mètre et il est comprimé de 4 centimètres.",
+      "transcription": "le ressort des 800 000 tonnes en mètres et les contenus des 400 cm.",
+      "erreur_mots": 0.733,
+      "calcul_s": 2.737,
+      "audio_s": 5.23
+    },
+    {
+      "phrase": 4,
+      "reference": "Attends, non, mets plutôt la musique un peu moins fort.",
+      "transcription": "",
+      "erreur_mots": 1.0,
+      "calcul_s": 2.812,
+      "audio_s": 5.46
+    },
+    {
+      "phrase": 5,
+      "reference": "Je révise la glycolyse et le cycle de Krebs pour mon partiel de biochimie.",
+      "transcription": "sur les 10 tailles iconises et les cycles de création. On va penser de Ghassim.",
+      "erreur_mots": 0.857,
+      "calcul_s": 2.34,
+      "audio_s": 4.45
+    },
+    {
+      "phrase": 6,
+      "reference": "Élise, mode muet.",
+      "transcription": "It is.",
+      "erreur_mots": 1.0,
+      "calcul_s": 1.638,
+      "audio_s": 2.68
+    },
+    {
+      "phrase": 7,
+      "reference": "C'est quoi la différence entre un MOSFET et un transistor bipolaire ?",
+      "transcription": "",
+      "erreur_mots": 1.0,
+      "calcul_s": 2.274,
+      "audio_s": 4.26
+    },
+    {
+      "phrase": 8,
+      "reference": "Rappelle-moi de commander du filament PLA demain matin.",
+      "transcription": "something was coming in the cinema theater and all that stuff",
+      "erreur_mots": 1.222,
+      "calcul_s": 1.881,
+      "audio_s": 3.35
+    },
+    {
+      "phrase": 9,
+      "reference": "Mets une résistance de 150 ohms en série avec la LED.",
+      "transcription": "Mais le destin de 150 hommes sans série avec la même cité.",
+      "erreur_mots": 0.583,
+      "calcul_s": 2.15,
+      "audio_s": 3.95
+    },
+    {
+      "phrase": 10,
+      "reference": "Tu peux me rappeler ce qu'on a dit hier sur le lance-toile ?",
+      "transcription": "Tu peux me rappeler ce qu'on a dit hier sur le enfant ?",
+      "erreur_mots": 0.143,
+      "calcul_s": 2.517,
+      "audio_s": 4.06
+    }
+  ]
+}
