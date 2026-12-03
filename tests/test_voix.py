@@ -126,6 +126,33 @@ class TestNettoyage(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# Débit
+# ---------------------------------------------------------------------------
+
+class TestVitesse(unittest.TestCase):
+    def test_plus_court_meme_hauteur(self):
+        from services.voix.vitesse import accelerer
+
+        frequence = 24000
+        temps = np.arange(frequence * 3) / frequence
+        audio = (np.sin(2 * np.pi * 200 * temps) * (0.5 + 0.5 * np.sin(2 * np.pi * 4 * temps))).astype("float32")
+
+        resultat = accelerer(audio, 1.2, frequence)
+
+        self.assertAlmostEqual(len(resultat) / frequence, 2.5, delta=0.02)
+        frequences = np.fft.rfftfreq(len(resultat), 1 / frequence)
+        hauteur = frequences[np.argmax(np.abs(np.fft.rfft(resultat)))]
+        self.assertAlmostEqual(hauteur, 200, delta=2)
+
+    def test_vitesse_normale_inchangee(self):
+        from services.voix.vitesse import accelerer
+
+        audio = np.random.default_rng(0).standard_normal(1000).astype("float32")
+
+        np.testing.assert_array_equal(accelerer(audio, 1.0, 24000), audio)
+
+
+# ---------------------------------------------------------------------------
 # Lecture
 # ---------------------------------------------------------------------------
 

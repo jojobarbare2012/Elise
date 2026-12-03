@@ -6,6 +6,7 @@ projet, au casque :
     python -m services.voix "Texte à dire."    # dit une phrase
     python -m services.voix --texte-seul "Rendez-vous le 2026-12-08T14:00."
                                                # affiche le texte préparé, sans voix
+    python -m services.voix --essai-vitesse    # compare des débits plus rapides, à l'oreille
 
 Mesures : premier son (de l'envoi de la phrase au premier échantillon joué)
 et coupure (de la demande au silence, latence du périphérique comprise).
@@ -73,11 +74,92 @@ def essai(gestionnaire):
     print("Dis aussi à l'oreille : voix reconnaissable ? nombres bien lus ? fin de la phrase longue bien coupée ?")
 
 
+PARAGRAPHE_VITESSE = (
+    "Un pont en H, c'est quatre interrupteurs disposés en H, avec le moteur au milieu. "
+    "Selon la diagonale que tu fermes, le courant traverse le moteur dans un sens ou "
+    "dans l'autre, et il change de sens de rotation."
+)
+
+
+def essai_vitesse(moteur, vitesses):
+    """
+    Même paragraphe dit en plusieurs versions, numérotées :
+    A = extrait de clonage accéléré (Pocket imite son rythme) ;
+    B = audio produit accéléré, même hauteur.
+    """
+    import soundfile as sf
+    import numpy as np
+
+    import config
+    from services.tts import nettoyer_texte
+    from services.voix.lecture import LecteurAudio
+    from services.voix.normalisation import normaliser_pour_la_voix
+    from services.voix.pocket import preparer_reference
+    from services.voix.vitesse import accelerer
+
+    texte = nettoyer_texte(normaliser_pour_la_voix(PARAGRAPHE_VITESSE))
+    reference = preparer_reference()
+    audio_reference, frequence_reference = sf.read(str(reference), dtype="float32")
+
+    versions = [("normale", moteur.etat_voix, 1.0)]
+
+    for vitesse in vitesses:
+        chemin = config.DOSSIER_DATA / "voices" / f"reference_elise_x{vitesse:.2f}.wav"
+        sf.write(
+            str(chemin),
+            accelerer(audio_reference, vitesse, frequence_reference),
+            frequence_reference,
+            subtype="PCM_16",
+        )
+        print(f"[ESSAI] Clonage de l'extrait accéléré x{vitesse:.2f}...", flush=True)
+        versions.append((f"A x{vitesse:.2f} (extrait accéléré)", moteur.modele.get_state_for_audio_prompt(chemin), 1.0))
+
+    for vitesse in vitesses:
+        versions.append((f"B x{vitesse:.2f} (audio accéléré)", moteur.etat_voix, vitesse))
+
+    lecteur = LecteurAudio(moteur.frequence)
+    lecteur.demarrer()
+    durees = []
+
+    try:
+        for numero, (nom, etat, vitesse) in enumerate(versions, start=1):
+            morceaux = [
+                morceau.detach().float().cpu().numpy().reshape(-1)
+                for morceau in moteur.modele.generate_audio_stream(etat, texte)
+            ]
+            audio = np.concatenate(morceaux)
+
+            if vitesse != 1.0:
+                audio = accelerer(audio, vitesse, moteur.frequence)
+
+            duree = len(audio) / moteur.frequence
+            durees.append((numero, nom, duree))
+            print(f"\n[ESSAI] Version {numero} : {nom} ({duree:.1f} s)", flush=True)
+
+            time.sleep(0.8)
+            lecteur.ajouter(audio)
+            while lecteur.reste_a_jouer():
+                time.sleep(0.05)
+            time.sleep(0.5)
+
+    finally:
+        lecteur.arreter()
+
+    normale = durees[0][2]
+    print("\n=== DURÉES (plus court = plus rapide) ===")
+    for numero, nom, duree in durees:
+        print(f"{numero}. {nom} : {duree:.1f} s ({normale / duree:.2f} fois la vitesse normale)")
+    print("Dis-moi le numéro qui te plaît le plus, ou s'il faut aller plus vite.")
+
+
 def main():
     analyseur = argparse.ArgumentParser(description="Essai de la voix d'Élise.")
     analyseur.add_argument("texte", nargs="?", help="phrase à dire")
     analyseur.add_argument("--essai", action="store_true", help="phrases mesurées, puis une coupure")
     analyseur.add_argument("--texte-seul", action="store_true", help="affiche le texte préparé, sans voix")
+    analyseur.add_argument("--essai-vitesse", action="store_true", help="compare des débits plus rapides")
+    analyseur.add_argument("--vitesses", type=float, nargs="+", default=[1.10, 1.20],
+                           help="débits à comparer (1.10 = 10 %% plus vite)")
     arguments = analyseur.parse_args()
 
     from services.tts import nettoyer_texte
@@ -88,7 +170,7 @@ def main():
             print(nettoyer_texte(normaliser_pour_la_voix(phrase)))
         return
 
-    if not arguments.essai and not arguments.texte:
+    if not arguments.essai and not arguments.texte and not arguments.essai_vitesse:
         analyseur.print_help()
         return
 
@@ -99,6 +181,10 @@ def main():
 
     if moteur is None:
         raise SystemExit("[ESSAI] Pocket TTS n'a pas pu être chargé (voir le message ci-dessus).")
+
+    if arguments.essai_vitesse:
+        essai_vitesse(moteur, arguments.vitesses)
+        return
 
     gestionnaire = GestionnaireTTS(moteur)
 
