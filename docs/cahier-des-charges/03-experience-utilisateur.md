@@ -26,6 +26,7 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 - **Élément central :** le **logo d'Élise retravaillé** (deux hexagones imbriqués encadrés de traits courbes), avec une **petite animation cyclique**. Pas d'anneau façon réacteur. *(D113, D115, qui remplace l'anneau de D51)*
 - **L'animation reflète l'état d'Élise** : respiration lente au repos, réaction à ma voix quand elle écoute, pulsation plus rapide quand elle réfléchit, synchronisation avec sa voix quand elle parle, atténuation en mode muet. Un coup d'œil sur l'icône suffit à savoir où elle en est. *(D126)*
 - **Application unique :** Élise a une seule application visuelle, l'endroit où elle m'affiche des choses. **L'atelier en est une partie**, pilotée par Élise comme un de ses modules ; son **architecture modulaire** sert de base. *(D112, D114)*
+- **Atelier, idée retenue : schémas à trous** pour réviser (étiquettes d'un schéma à compléter), à concevoir lors de l'intégration de l'atelier. *(D138)*
 - La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *(validé, D127)*
 
 ## 4. Continuité entre appareils

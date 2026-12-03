@@ -74,7 +74,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - Audit de la V0 (section 2). *(D10)*
 - **Test d'écoute** des voix locales en français : **fait** le 2026-12-01 (Pocket TTS, Qwen3-TTS). Choix provisoire : Pocket TTS avec clonage (D131). Restent l'expressivité et le chuchotement. Script : `phase0/test_voix.py` ; guide : `phase0/voix/GUIDE.md`.
 - ~~**Test de Haiku 5.5** sur mes vrais usages~~ : **fait** le 2026-12-01, trois passages, configuration validée (D130). Script : `phase0/test_modeles.py` ; résultats : `phase0/resultats/`.
-- **Test de l'atelier** : cartes et QCM générés avec Haiku et Sonnet sur un vrai chapitre, comparés. *(D120)*
+- ~~**Test de l'atelier**~~ : **fait** le 2026-12-03, Haiku pour les QCM, Sonnet pour les cartes (D137).
 - **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble, avec un **plafond qui laisse de la marge** pour mes propres usages. *(D74, D128)*
 - ~~Choix du moteur de reconnaissance vocale~~ : **fait** le 2026-12-03, Parakeet v3 sur le processeur (D134). Script : `phase0/test_stt.py`.
 - ~~Choix du modèle local de secours~~ : **fait** le 2026-12-03, ministral-3:8b avec rôle restreint (D136). Prompt de la phase 1 validé (D135).
@@ -119,6 +119,7 @@ Plan technique détaillé : `docs/phase1/plan.md` ; prompt : `docs/phase1/prompt
 - Contrôle étendu du PC : navigateur, VS Code, terminal. *(D81)*
 - Initiatives et discrétion : signaler les erreurs, modes de travail. *(D72, D73)*
 - HUD complet et direction artistique. *(D51, D53)*
+- Intégration de l'atelier à l'application d'Élise (D114) : choix du modèle par tâche (D137) et **schémas à trous** (D138) — schéma du cours avec positions des étiquettes données par une reconnaissance de texte locale et choix des trous par Claude ; schéma généré à partir de la structure d'un processus (voies métaboliques) ; correction des trous à la main ; chaque trou devient une carte de révision.
 - Portabilité : serveur, chat à distance. *(D99)*
 - Lunettes connectées. *(D77)*
 - Machine à domicile, puis modèle local principal. *(D18, D47)*

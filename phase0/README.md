@@ -10,8 +10,8 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase (ch
 | Reconnaissance vocale | **Fait** : Parakeet v3 sur le processeur (D134) | `stt/GUIDE.md`, analyse dans `resultats/` |
 | Modèle local de secours | **Fait** : ministral-3:8b, rôle restreint (D136) | Section ci-dessous |
 | Prompt de la phase 1 sur Haiku | **Fait** : 30/32, validé (D135) | `python -m phase0.test_modeles --passage 5` |
-| Atelier (Haiku contre Sonnet sur un vrai chapitre) | À préparer | — |
-| Mémoire graphique | Se mesure avec les tests ci-dessus (la voix tourne sur le processeur) | — |
+| Atelier (Haiku contre Sonnet sur un vrai chapitre) | **Fait** : Haiku pour les QCM, Sonnet pour les cartes (D137) | Test dans l'interface de l'atelier |
+| Mémoire graphique | **Fait** : voix et reconnaissance vocale sur le processeur (0 Mo), modèle principal en ligne ; seuls la mémoire (qwen3:4b, bge-m3) et le secours (ministral-3:8b, environ 6 Go) utilisent la carte, à la demande | Mesures des tests ci-dessus |
 
 ## Modèle local de secours (passage 4 du test des modèles)
 
