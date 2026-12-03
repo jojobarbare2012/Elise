@@ -72,7 +72,10 @@ class FournisseurOllama:
             ),
         }
 
-    def appeler(self, etat, sur_texte):
+    def interrompre(self):
+        """Rien à fermer : appeler() vérifie l'annulation à chaque morceau."""
+
+    def appeler(self, etat, sur_texte, arret=None):
         texte = ""
         appels = []
 
@@ -86,6 +89,9 @@ class FournisseurOllama:
             )
 
             for morceau in flux:
+                if arret is not None and arret.is_set():
+                    return TourModele(texte=texte, arret="annule", modele=self.modele)
+
                 contenu = morceau.message.content or ""
 
                 if contenu:

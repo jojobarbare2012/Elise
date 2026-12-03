@@ -31,7 +31,8 @@ class TourModele:
 
     texte: str
     appels: list = field(default_factory=list)
-    # "fin", "outils", "refus" ou "limite" (réponse coupée par max_tokens).
+    # "fin", "outils", "refus", "limite" (réponse coupée par max_tokens)
+    # ou "annule" (Jonathan a coupé Élise).
     arret: str = "fin"
     modele: str = ""
     # Tokens comptés par l'API (fournisseur payant seulement).

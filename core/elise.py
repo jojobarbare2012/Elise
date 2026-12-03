@@ -367,6 +367,7 @@ class Elise:
         self.debut_reponse = None
         # Une seule réponse à la fois (vocal, PC, téléphone).
         self.verrou_reponse = Lock()
+        self._reponse_en_cours = False
         # Modification mémoire proposée à l'utilisateur, valable
         # uniquement pour son prochain message.
         self.id_modification_proposee = None
@@ -579,14 +580,29 @@ class Elise:
         attendent leur tour.
         """
         with self.verrou_reponse:
-            return self._repondre(
-                message,
-                callback,
-                callback_stream,
-                callback_fin,
-                callback_confirmation,
-                source
-            )
+            self.couche.nouvelle_reponse()
+            self._reponse_en_cours = True
+
+            try:
+                return self._repondre(
+                    message,
+                    callback,
+                    callback_stream,
+                    callback_fin,
+                    callback_confirmation,
+                    source
+                )
+
+            finally:
+                self._reponse_en_cours = False
+
+    def reponse_en_cours(self):
+        return self._reponse_en_cours
+
+    def annuler(self):
+        """Jonathan coupe Élise : la réponse en cours s'arrête (depuis un autre fil)."""
+        if self._reponse_en_cours:
+            self.couche.annuler()
 
     def _repondre(
             self,

@@ -21,6 +21,16 @@ def tour_outil(nom, arguments=None, texte="", identifiant="appel_1"):
     )
 
 
+class ReponseLongue:
+    """Tour qui ne finit que si la réponse est annulée (test des coupures)."""
+
+    def __init__(self, debut="Alors, un pont en H"):
+        import threading
+
+        self.debut = debut
+        self.commencee = threading.Event()
+
+
 class FauxFournisseur:
     def __init__(self, tours=None, payant=False, usage=None, nom="faux"):
         self.tours = list(tours or [])
@@ -44,7 +54,7 @@ class FauxFournisseur:
             "resultats": [],
         }
 
-    def appeler(self, etat, sur_texte):
+    def appeler(self, etat, sur_texte, arret=None):
         self.requetes.append(copy.deepcopy(etat))
 
         if not self.tours:
@@ -54,6 +64,16 @@ class FauxFournisseur:
 
         if isinstance(tour, Exception):
             raise tour
+
+        if isinstance(tour, ReponseLongue):
+            # Écrit son début, puis attend d'être coupée.
+            sur_texte(tour.debut)
+            tour.commencee.set()
+
+            if arret is None or not arret.wait(5):
+                raise AssertionError("ReponseLongue jamais coupée")
+
+            return TourModele(texte=tour.debut, arret="annule", modele=self._nom)
 
         if self.usage is not None:
             tour = copy.copy(tour)

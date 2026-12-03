@@ -18,6 +18,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
+from threading import Event
 
 import config
 
@@ -48,6 +49,9 @@ TEXTE_REFUS = "Je ne peux pas répondre à ça."
 TEXTE_ALERTE_BUDGET = (
     "Au passage : j'ai utilisé {pourcentage} % du budget du mois."
 )
+# Ajouté dans l'historique (jamais dit) : le prompt demande de ne pas
+# reprendre une réponse coupée.
+MARQUE_COUPEE = "[Réponse coupée ici par Jonathan.]"
 
 
 @dataclass
@@ -62,6 +66,8 @@ class Reponse:
     cache_lu: int
     # "budget" ou "connexion" si le secours a répondu, sinon None.
     secours: str | None
+    # Jonathan a coupé la réponse.
+    annulee: bool = False
 
 
 def _sans_accents(texte):
@@ -147,6 +153,22 @@ class CoucheModele:
         self.motif_secours = None
         self._abonnes = []
 
+        # Annulation de la réponse en cours (Jonathan coupe Élise).
+        self._annulation = Event()
+        self._fournisseur_courant = None
+
+    def nouvelle_reponse(self):
+        """Oublie une annulation arrivée trop tard pour la réponse précédente."""
+        self._annulation.clear()
+
+    def annuler(self):
+        """Arrête la réponse en cours au plus vite (depuis un autre fil)."""
+        self._annulation.set()
+        fournisseur = self._fournisseur_courant
+
+        if fournisseur is not None and hasattr(fournisseur, "interrompre"):
+            fournisseur.interrompre()
+
     # ------------------------------------------------------------
     # Événements pour l'interface (dépense, secours)
     # ------------------------------------------------------------
@@ -187,6 +209,17 @@ class CoucheModele:
         sur_fin_appel = sur_fin_appel or (lambda: None)
         niveau = niveau or choisir_niveau(message)
 
+        try:
+            return self._repondre(
+                historique, message, contexte_memoire, sur_texte, sur_fin_appel, niveau
+            )
+
+        finally:
+            # Une annulation ne vaut que pour la réponse en cours.
+            self._annulation.clear()
+            self._fournisseur_courant = None
+
+    def _repondre(self, historique, message, contexte_memoire, sur_texte, sur_fin_appel, niveau):
         message_envoye = message
 
         if contexte_memoire:
@@ -258,6 +291,7 @@ class CoucheModele:
             cout_dollars=deroulement.cout,
             cache_lu=deroulement.cache_lu,
             secours=deroulement.secours,
+            annulee=deroulement.annulee,
         )
 
     def _repondre_en_secours(self, deroulement, motif, historique, message, contexte):
@@ -312,6 +346,7 @@ class Deroulement:
         self.annonce = None
         self.alerte_budget = False
         self.outils_executes = False
+        self.annulee = False
 
         self._debut = time.perf_counter()
         self._premier_texte_mesure = False
@@ -366,9 +401,23 @@ class Deroulement:
         etat = fournisseur.nouvelle_conversation(
             systeme, historique, message, contexte, outils
         )
+        annulation = self.couche._annulation
+        self.couche._fournisseur_courant = fournisseur
 
         for numero_appel in range(MAX_TOURS_OUTILS + 1):
-            tour = fournisseur.appeler(etat, self._emettre)
+            if annulation.is_set():
+                # Coupée avant cet appel (pendant un outil, par exemple).
+                self._noter_coupure("")
+                return
+
+            tour = fournisseur.appeler(etat, self._emettre, arret=annulation)
+
+            if tour.arret == "annule":
+                self.cloturer()
+                self.nombre_appels += 1
+                self.modele = tour.modele or fournisseur.nom()
+                self._noter_coupure(tour.texte.strip())
+                return
 
             if self.annonce:
                 # Premier appel réussi sans texte (outils seulement) : on
@@ -436,6 +485,19 @@ class Deroulement:
                 self.entrees.append(entree)
 
             fournisseur.ajouter_resultats(etat, tour, resultats)
+
+    def _noter_coupure(self, texte):
+        """La réponse coupée reste dans l'historique, avec la marque de coupure."""
+        print("[MODELE] Réponse coupée par Jonathan.", flush=True)
+        self.annulee = True
+
+        if texte:
+            self.textes.append(texte)
+
+        self.entrees.append({
+            "role": "assistant",
+            "content": (texte + " " if texte else "") + MARQUE_COUPEE,
+        })
 
     def _executer(self, appel):
         """Renvoie (appel, contenu JSON, est_erreur)."""

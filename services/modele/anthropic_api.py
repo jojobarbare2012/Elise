@@ -157,6 +157,7 @@ class FournisseurAnthropic:
         # requête sur un autre modèle (testé en phase 0).
         self.replis = replis
         self._client = client
+        self._flux_courant = None
 
     def nom(self):
         return self.modele
@@ -203,27 +204,55 @@ class FournisseurAnthropic:
 
         return client.messages.stream(**parametres)
 
-    def appeler(self, etat, sur_texte):
+    def interrompre(self):
+        """Ferme le flux en cours (appelé depuis un autre fil, à l'annulation)."""
+        flux = self._flux_courant
+
+        if flux is not None:
+            try:
+                flux.close()
+            except Exception:
+                pass
+
+    def appeler(self, etat, sur_texte, arret=None):
+        """arret (Event) : réponse annulée, on rend ce qui a déjà été écrit."""
         import anthropic
 
         essais_json = 0
         erreur_passagere_reessayee = False
 
+        def annulee():
+            return arret is not None and arret.is_set()
+
         while True:
             texte_emis = False
+            morceaux = []
 
             try:
                 with self._ouvrir_flux(etat) as flux:
+                    self._flux_courant = flux
+
                     for evenement in flux:
+                        if annulee():
+                            break
+
                         if evenement.type == "text" and evenement.text:
                             texte_emis = True
+                            morceaux.append(evenement.text)
                             sur_texte(evenement.text)
 
-                    final = flux.get_final_message()
+                    if not annulee():
+                        final = flux.get_final_message()
+
+                if annulee():
+                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
 
                 break
 
             except ValueError:
+                if annulee():
+                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+
                 # Arguments d'outil illisibles : on relance l'appel.
                 essais_json += 1
 
@@ -231,6 +260,9 @@ class FournisseurAnthropic:
                     raise ErreurModeleIndisponible("arguments d'outil illisibles")
 
             except anthropic.APIConnectionError as erreur:
+                if annulee():
+                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+
                 # Réseau coupé ou délai dépassé : le secours répond tout de suite.
                 raise ErreurModeleIndisponible(type(erreur).__name__) from erreur
 
@@ -239,7 +271,7 @@ class FournisseurAnthropic:
 
                 # Un seul nouvel essai, et seulement si rien n'a encore été dit
                 # (sinon Jonathan entendrait le début deux fois).
-                if passagere and not texte_emis and not erreur_passagere_reessayee:
+                if passagere and not texte_emis and not erreur_passagere_reessayee and not annulee():
                     erreur_passagere_reessayee = True
                     print(
                         f"[MODELE] Erreur passagère ({erreur.status_code}), nouvel essai.",
@@ -256,6 +288,16 @@ class FournisseurAnthropic:
             except TypeError as erreur:
                 # Le SDK lève TypeError quand aucune clé n'est configurée.
                 raise ErreurModeleIndisponible("aucune clé API") from erreur
+
+            except Exception:
+                # Flux fermé par interrompre() pendant la lecture : pas une panne.
+                if annulee():
+                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+
+                raise
+
+            finally:
+                self._flux_courant = None
 
         texte = "".join(
             bloc.text

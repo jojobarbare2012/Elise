@@ -421,6 +421,55 @@ class TestCouche(AvecCouche):
         self.assertEqual(self.conversation.requetes, [])
 
 
+class TestAnnulation(AvecCouche):
+    def test_reponse_coupee_en_cours(self):
+        from services.modele.couche import MARQUE_COUPEE
+        from tests.faux_modele import ReponseLongue
+        import threading
+
+        longue = ReponseLongue("Alors, un pont en H")
+        self.conversation.tours.append(longue)
+        resultat = {}
+
+        fil = threading.Thread(target=lambda: resultat.update(r=self.repondre()))
+        fil.start()
+        self.assertTrue(longue.commencee.wait(2))
+
+        self.couche.annuler()
+        fil.join(2)
+
+        reponse = resultat["r"]
+        self.assertTrue(reponse.annulee)
+        self.assertEqual(reponse.texte, "Alors, un pont en H")
+        self.assertEqual(
+            reponse.nouveaux_messages[-1]["content"],
+            "Alors, un pont en H " + MARQUE_COUPEE
+        )
+        self.assertEqual(self.secours.requetes, [])
+
+    def test_pas_de_nouvel_appel_apres_une_coupure_pendant_un_outil(self):
+        def executer(nom, arguments):
+            self.couche.annuler()   # coupée pendant l'outil
+            return {"succes": True}
+
+        self.couche.executer_outil = executer
+        self.conversation.tours += [tour_outil("outil_ajouter", {"titre": "x"}), tour_texte("Fait.")]
+
+        reponse = self.repondre()
+
+        self.assertTrue(reponse.annulee)
+        self.assertEqual(len(self.conversation.requetes), 1)
+
+    def test_annulation_oubliee_apres_la_reponse(self):
+        self.conversation.tours += [tour_texte("Un."), tour_texte("Deux.")]
+        self.couche.annuler()
+        self.repondre()
+
+        # La réponse suivante n'est pas coupée.
+        self.couche.nouvelle_reponse()
+        self.assertFalse(self.repondre().annulee)
+
+
 class TestSecours(AvecCouche):
     def test_api_injoignable(self):
         self.conversation.tours += [ErreurModeleIndisponible("APIConnectionError"), tour_texte("OK.")]
