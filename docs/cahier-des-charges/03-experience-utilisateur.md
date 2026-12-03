@@ -27,6 +27,7 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 - **L'animation reflète l'état d'Élise** : respiration lente au repos, réaction à ma voix quand elle écoute, pulsation plus rapide quand elle réfléchit, synchronisation avec sa voix quand elle parle, atténuation en mode muet. Un coup d'œil sur l'icône suffit à savoir où elle en est. *(D126)*
 - **Application unique :** Élise a une seule application visuelle, l'endroit où elle m'affiche des choses. **L'atelier en est une partie**, pilotée par Élise comme un de ses modules ; son **architecture modulaire** sert de base. *(D112, D114)*
 - **Atelier, idée retenue : schémas à trous** pour réviser (étiquettes d'un schéma à compléter), à concevoir lors de l'intégration de l'atelier. *(D138)*
+- **Atelier, exigence : questions de calcul nutritionnel**, en plus des schémas à trous, pour réviser les valeurs moyennes des aliments (micronutriments notamment) et les RNP des nutriments. Sur le modèle de mes contrôles : quantité de sel apportée par un plat, pourcentage des besoins couverts (fibres, vitamine C) pour un âge donné, composition nutritionnelle moyenne d'un groupe d'aliments avec les unités. *(D139)*
 - La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *(validé, D127)*
 
 ## 4. Continuité entre appareils

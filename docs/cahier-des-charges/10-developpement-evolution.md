@@ -119,7 +119,7 @@ Plan technique détaillé : `docs/phase1/plan.md` ; prompt : `docs/phase1/prompt
 - Contrôle étendu du PC : navigateur, VS Code, terminal. *(D81)*
 - Initiatives et discrétion : signaler les erreurs, modes de travail. *(D72, D73)*
 - HUD complet et direction artistique. *(D51, D53)*
-- Intégration de l'atelier à l'application d'Élise (D114) : choix du modèle par tâche (D137) et **schémas à trous** (D138) — schéma du cours avec positions des étiquettes données par une reconnaissance de texte locale et choix des trous par Claude ; schéma généré à partir de la structure d'un processus (voies métaboliques) ; correction des trous à la main ; chaque trou devient une carte de révision.
+- Intégration de l'atelier à l'application d'Élise (D114) : choix du modèle par tâche (D137) et **schémas à trous** (D138) — schéma du cours avec positions des étiquettes données par une reconnaissance de texte locale et choix des trous par Claude ; schéma généré à partir de la structure d'un processus (voies métaboliques) ; correction des trous à la main ; chaque trou devient une carte de révision. Et **questions de calcul nutritionnel** (D139) pour réviser les valeurs moyennes des aliments et les RNP des nutriments, sur le modèle des contrôles de cours.
 - Portabilité : serveur, chat à distance. *(D99)*
 - Lunettes connectées. *(D77)*
 - Machine à domicile, puis modèle local principal. *(D18, D47)*
