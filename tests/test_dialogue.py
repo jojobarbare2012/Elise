@@ -83,6 +83,13 @@ class TestReconnaissance(unittest.TestCase):
         for texte in ("Tu viens manger ?", "Je parlais de la reine Élisabeth.", "", "Alors bon je disais que Élise"):
             self.assertFalse(adresse_a_elise(texte), texte)
 
+    def test_nom_deforme_par_la_transcription(self):
+        for texte in ("Elisa, quelle heure est-il ?", "Lise, ouvre VS Code.", "Alise ajoute ça."):
+            self.assertTrue(adresse_a_elise(texte), texte)
+
+        for texte in ("Elle arrive demain.", "Les courses sont faites.", "L'église est fermée."):
+            self.assertFalse(adresse_a_elise(texte), texte)
+
     def test_fermeture(self):
         self.assertTrue(est_fermeture("Merci, c'est bon."))
         self.assertTrue(est_fermeture("Élise, merci c'est bon."))
@@ -180,6 +187,17 @@ class TestFenetre(AvecDialogue):
         time.sleep(0.05)
         self.temps[0] += 31
         self.assertTrue(attendre(lambda: not self.dialogue.conversation_ouverte))
+
+    def test_appel_seul_puis_la_suite(self):
+        self.dire("Élise.")
+        time.sleep(0.05)
+
+        self.assertEqual(self.assistant.messages, [])
+        self.assertTrue(self.dialogue.conversation_ouverte)
+
+        self.dire("Quelle heure est-il ?")
+        self.attendre_reponse(1)
+        self.assertEqual(self.assistant.messages, ["Quelle heure est-il ?"])
 
     def test_merci_c_est_bon(self):
         self.dire("Élise, bonjour.")

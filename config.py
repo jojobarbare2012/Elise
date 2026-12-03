@@ -172,6 +172,12 @@ ECOUTE_AU_DEMARRAGE = True
 # autres sont jetées aussitôt, jamais envoyées ni gardées.
 MOTS_REVEIL = ("elise", "elyse", "elize", "eliz")
 MOTS_MAX_AVANT_REVEIL = 3
+# La transcription déforme souvent le nom (essai du 2026-12-03 : réveil raté
+# trois fois de suite). Un mot assez proche de « elise » compte aussi :
+# 0,8 accepte « elisa », « alise », « lise », mais pas « elle » ni « les ».
+SEUIL_REVEIL = 0.8
+# Mots proches de « elise » qui ne l'appellent pas.
+FAUX_REVEILS = ("eglise", "lisse", "lisez")
 
 # Après une réponse, la conversation reste ouverte : plus besoin de dire
 # « Élise ». Elle se ferme après ce silence (compté depuis la fin de la

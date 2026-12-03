@@ -17,6 +17,7 @@ Les réponses tournent dans un fil à part : l'écoute continue pendant ce temps
 import re
 import time
 import unicodedata
+from difflib import SequenceMatcher
 from threading import Lock, Thread
 
 import config
@@ -29,10 +30,26 @@ def _mots(texte):
     return re.findall(r"[a-z0-9']+", texte)
 
 
+def _est_le_nom(mot):
+    if mot in config.MOTS_REVEIL:
+        return True
+
+    if mot in config.FAUX_REVEILS:
+        return False
+
+    return SequenceMatcher(None, mot, "elise").ratio() >= config.SEUIL_REVEIL
+
+
 def adresse_a_elise(texte):
-    """« Élise, … », « Dis Élise, … » : son nom parmi les premiers mots."""
+    """« Élise, … », « Dis Élise, … » : son nom (ou presque) parmi les premiers mots."""
     debut = _mots(texte)[:config.MOTS_MAX_AVANT_REVEIL]
-    return any(mot in config.MOTS_REVEIL for mot in debut)
+    return any(_est_le_nom(mot) for mot in debut)
+
+
+def seulement_le_nom(texte):
+    """« Élise. » ou « Dis Élise ? » : Jonathan appelle, la suite va venir."""
+    mots = [mot for mot in _mots(texte) if mot not in ("dis", "he", "eh", "hey", "ok")]
+    return len(mots) == 1 and _est_le_nom(mots[0])
 
 
 # Bruits de bouche : coupent Élise mais n'appellent pas de réponse.
@@ -151,6 +168,15 @@ class Dialogue:
             print("[DIALOGUE] Phrase ignorée : pas adressée à Élise.", flush=True)
             self._retour_au_repos()
             self.envoyer_evenement({"type": "transcription_ignoree"})
+            return
+
+        if seulement_le_nom(texte):
+            # « Élise… » puis une pause : la conversation s'ouvre, Élise
+            # attend la suite au lieu de répondre à son seul nom.
+            print("[DIALOGUE] Appel seul, en attente de la suite.", flush=True)
+            self.envoyer_evenement({"type": "transcription_ignoree"})
+            self._ouvrir()
+            self._retour_au_repos()
             return
 
         if est_fermeture(texte):
