@@ -29,6 +29,8 @@ La personnalité ne se réduit pas à un prompt système. Elle est définie par 
 
 Féminine, **posée et chaleureuse**. Constante, avec de légères variations ; elle **chuchote la nuit**. *(D38, D39)*
 
+En phase 1, la voix de nuit est une **voix basse** (moins fort, plus lentement, plus brièvement) ; le vrai chuchotement est reporté, faute de solution satisfaisante en phase 0. *(D133)*
+
 *« Posée » désigne le timbre et le rythme, pas le temps de réponse.* *(validé, D127)*
 
 ## 5. Relation dans les moments difficiles

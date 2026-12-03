@@ -6,7 +6,7 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase (ch
 |---|---|---|
 | Audit de la V0 | **Fait** | Chapitre 10, section 2 du cahier des charges |
 | Modèles de conversation (Haiku, Sonnet) | **Fait** : Haiku avec réflexion pour la conversation, Sonnet pour le complexe (D130) | `phase0/test_modeles.py`, résultats dans `resultats/` |
-| Voix (synthèse vocale) | **Choix provisoire** : Pocket TTS avec clonage (D131). Reste un tour sur l'expressivité et le chuchotement | `voix/GUIDE.md`, section 6 |
+| Voix (synthèse vocale) | **Fait** : Pocket TTS, modèle standard, avec clonage (D131, D132) ; voix basse la nuit, vrai chuchotement reporté (D133) | `voix/GUIDE.md` |
 | Reconnaissance vocale | **Prêt à lancer** | `stt/GUIDE.md` |
 | Modèle local de secours | **Prêt à lancer** | Section ci-dessous |
 | Prompt de la phase 1 sur Haiku | **Prêt à lancer** (moins d'un centime) | `python -m phase0.test_modeles --passage 5` |

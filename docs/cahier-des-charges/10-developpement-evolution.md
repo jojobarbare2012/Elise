@@ -113,6 +113,7 @@ Plan technique détaillé : `docs/phase1/plan.md` ; prompt : `docs/phase1/prompt
 ### Phases suivantes *(ordre validé, D127)*
 
 - Mode léger automatique : libérer la VRAM quand une application gourmande est lancée. *(D129)*
+- Vrai chuchotement de nuit (piste : clonage d'un extrait chuchoté). *(D133)*
 - Domotique : lumière et hi-fi. *(D88)*
 - Contrôle étendu du PC : navigateur, VS Code, terminal. *(D81)*
 - Initiatives et discrétion : signaler les erreurs, modes de travail. *(D72, D73)*

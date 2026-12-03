@@ -1,6 +1,6 @@
 # 08 — Architecture technique
 
-> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D131 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D133 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
 > Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
@@ -43,6 +43,8 @@ Coûts mesurés en phase 0 : environ 0,0003 $ par échange avec Haiku (cache com
 - **Choix final par test d'écoute**, pas sur fiche technique. La voix est la dernière chose qu'on sacrifie. *(D65)*
 - **Choix provisoire après le test d'écoute de la phase 0 : Pocket TTS** (Kyutai, licence MIT), avec **clonage de la voix de la V0**, sur le **processeur**, et les **nombres écrits en toutes lettres** avant la synthèse. Premier son en 0,08 s, 4,8 fois plus rapide que la parole, aucune VRAM, qualité satisfaisante. À améliorer : expressivité un peu plate, chuchotement non résolu. *(D131)*
 - **Qwen3-TTS** (clonage) est la référence de qualité, mais il produit l'audio à 0,57 fois le temps réel sous Windows (modèles 0.6B et 1.7B) : inutilisable en conversation sans optimisation (piste : WSL et optimisations Linux). *(D131)*
+- **Écartés en phase 0** : la variante `french_24l` de Pocket TTS (plus lente, sans gain audible) et le chuchotement par traitement du son (résultat jugé désagréable). *(D132)*
+- **Voix de nuit** : voix basse en phase 1 (moins fort, plus lentement, plus brièvement) ; vrai chuchotement reporté, piste : cloner un extrait de la voix d'Élise en train de chuchoter. *(D133)*
 - **Normalisation du texte avant la voix** : nombres en toutes lettres (fait en phase 0), puis sigles, unités et dates, en reprenant le nettoyage de la V0. *(D131)*
 
 ## 5. Ressources du PC
@@ -90,7 +92,8 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 | Point | Chapitre |
 |---|---|
 | Test de l'atelier : cartes et QCM avec Haiku et Sonnet sur un vrai chapitre | 10 |
-| Voix : améliorer l'expressivité de Pocket TTS ; trouver une solution pour le chuchotement | 10 |
+| Voix : améliorer l'expressivité de Pocket TTS | 10 |
+| Vrai chuchotement de nuit (reporté, D133) | Après la phase 1 |
 | Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
 | Choix du moteur de reconnaissance vocale en flux continu | 10 |
 | Choix du modèle local de secours | 10 |

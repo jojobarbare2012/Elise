@@ -63,7 +63,7 @@ Les noms renvoient aux modules du chapitre 07.
 9. **Lecture** (Voix). Lecture par petits morceaux dès le premier reçu, vidable instantanément.
 10. **Interruption** (Voix et Dialogue). Si Jonathan parle plus d'environ 300 ms pendant qu'Élise parle : arrêt de la lecture, de la synthèse et du modèle, puis l'historique note que la réponse a été coupée. La phrase de Jonathan est traitée normalement.
 11. **Phrase d'attente** (Discrétion, D61, D130). Si aucun texte n'arrive au bout d'environ une seconde (outil en cours, réflexion longue), Élise dit une phrase courte et naturelle, générée localement (« Je regarde. »), et l'animation du logo passe en « réfléchit ».
-12. **Mode muet et nuit** (Discrétion, D14, D9, D39). « Élise, mode muet » : elle se tait mais continue d'écouter. La nuit, voix basse ou chuchotée *(selon le dernier tour sur la voix)*.
+12. **Mode muet et nuit** (Discrétion, D14, D9, D39). « Élise, mode muet » : elle se tait mais continue d'écouter. La nuit, **voix basse** : volume réduit, débit plus lent, réponses plus brèves (D133). Le vrai chuchotement est reporté après la phase 1.
 13. **États** (Interfaces). REPOS, ÉCOUTE, RÉFLEXION, PAROLE, MUET, diffusés à l'interface pour l'animation du logo (D126). L'état de la V0 était modifié par plusieurs fils d'exécution sans protection : à corriger.
 
 ## 5. Budget de latence (demande simple)
