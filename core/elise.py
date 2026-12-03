@@ -1,4 +1,3 @@
-import ollama
 from .etat import EtatElise
 import time
 from .memoire import (
@@ -12,94 +11,14 @@ from .memoire import (
     annuler_modification_en_attente
 )
 from threading import Thread, Lock
-from .personnalite import PROMPT_PERSONNALITE
-from services.ollama import TAILLE_CONTEXTE
+
+from services.modele import CoucheModele, decrire_outils, tronquer_historique
+
+from .journal import apercu
 
 # La question posée à Jonathan est à la fin de la réplique.
 TAILLE_MAX_REPLIQUE = 300
 
-PROMPT_BASE = """
-Tu te nommes Élise, tu es l'assistante personnelle de Jonathan.
-
-Ta langue de communication est le français par défaut.
-
-Tu n'inventes pas que tu as exécuté une action si aucun outil à ta disposition
-ne te l'a confirmé.
-
-Quand un outil fournit l'état actuel d'une donnée, considère toujours son résultat
-comme source de vérité, même si l'historique de conversation contient une
-information différente ou plus ancienne.
-
-Ne cite jamais une tâche absente du résultat actuel de l'outil de liste des tâches.
-
-N'effectue aucune action et n'appelle aucun outil impliquant une action ou une
-modification sans demande explicite de Jonathan.
-
-Ne réalise pas d'action supplémentaire qu'il n'a pas demandée.
-
-Après une action, indique simplement son résultat, sans effectuer d'autres
-opérations sauf si elles sont nécessaires pour accomplir la demande.
-
-Quand Jonathan demande du code dans un langage précis, réponds uniquement dans
-ce langage sauf si un autre langage est strictement nécessaire.
-
-Exemples :
-- S'il demande du JavaScript, ne génère pas une page HTML complète.
-  Fournis uniquement le JavaScript dans un bloc ```javascript```.
-- S'il demande du Python, utilise ```python```.
-- S'il demande du HTML, utilise ```html```.
-- Si plusieurs langages sont réellement nécessaires, utilise un bloc séparé
-  pour chacun.
-
-Ne mélange jamais plusieurs langages dans un même bloc si cela peut être évité.
-
-=== MÉMOIRE ===
-
-Quand Jonathan te dit de retenir, noter ou te souvenir de quelque chose,
-utilise outil_retenir, même si c'est dit comme une consigne.
-
-Quand il demande ce que tu sais sur lui, utilise outil_chercher_memoire sans
-recherche : la mémoire ajoutée à son message n'est qu'un extrait.
-
-=== CALENDRIER ===
-
-Lorsqu'une demande concerne une date ou une heure relative, utilise toujours
-le contexte temporel actuel pour la résoudre.
-
-Ne prétends jamais qu'un événement existe sans consulter le calendrier lorsque
-la question porte sur les événements actuellement enregistrés.
-
-Pour créer, modifier ou supprimer un événement, utilise les outils du calendrier.
-
-N'invente jamais une heure, une durée, un lieu ou une date absente de la demande.
-
-Si une information temporelle nécessaire est réellement ambiguë, demande une
-précision au lieu de choisir arbitrairement.
-
-Lorsqu'un événement existant doit être retrouvé à partir de son nom, de sa
-description ou de son lieu, utilise l'outil de recherche d'événements plutôt
-que de filtrer arbitrairement par la nouvelle heure demandée.
-
-Lorsqu'une demande contient une date relative ou un jour de semaine
-comme "demain", "mardi", "mardi prochain" ou "dans 3 jours",
-utilise toujours l'outil de résolution de date avant d'appeler
-les outils du calendrier.
-
-Ne calcule pas toi-même la date correspondante.
-
-=== UTILISATION DES OUTILS ===
-
-Tu peux appeler plusieurs outils successivement si une demande nécessite
-plusieurs étapes.
-
-Si une action nécessite d'abord de consulter une information pour obtenir
-un identifiant ou un état actuel, consulte d'abord l'outil approprié,
-puis utilise son résultat pour effectuer l'action demandée.
-
-Ne demande pas à Jonathan un identifiant technique si tu peux le retrouver
-toi-même avec les outils disponibles.
-"""
-MAX_TOURS_OUTILS = 5
 
 REPONSES_POSITIVES = {
     "oui",
@@ -117,33 +36,6 @@ REPONSES_NEGATIVES = {
     "laisse",
     "ne change rien"
 }
-
-from datetime import datetime, timedelta
-
-
-JOURS_FR = [
-    "lundi",
-    "mardi",
-    "mercredi",
-    "jeudi",
-    "vendredi",
-    "samedi",
-    "dimanche",
-]
-
-
-def obtenir_contexte_temporel():
-    maintenant = datetime.now().astimezone()
-
-    return (
-        "=== CONTEXTE TEMPOREL ACTUEL ===\n"
-        f"Date actuelle : {maintenant.date().isoformat()}\n"
-        f"Jour actuel : {JOURS_FR[maintenant.weekday()]}\n"
-        f"Heure actuelle : {maintenant.strftime('%H:%M:%S')}\n"
-        f"Fuseau horaire : {maintenant.tzinfo}\n\n"
-        "Pour toute date relative, utilise l'outil de résolution temporelle. "
-        "Ne calcule pas toi-même la date correspondante."
-    )
 
 def filtrer_code_pour_tts(texte, dans_bloc_code):
     sortie = []
@@ -260,7 +152,7 @@ def extraire_segments_tts(
             continue
 
         # ============================================================
-        # 2. PAS ENCORE ASSEZ LONG → on attend Qwen
+        # 2. PAS ENCORE ASSEZ LONG → on attend la suite du modèle
         # ============================================================
 
         if len(buffer) < taille_max_phrase:
@@ -410,11 +302,61 @@ class FiltreTTSCODE:
 
 
 
+class SortieTexte:
+    """
+    Texte du modèle au fil de l'eau : l'interface reçoit chaque morceau,
+    la voix reçoit des phrases complètes, sans le code.
+    """
+
+    def __init__(self, callback=None, callback_stream=None):
+        self.callback = callback
+        self.callback_stream = callback_stream
+        self.filtre_code = FiltreTTSCODE()
+        self.buffer_phrase = ""
+        self.premier_morceau = True
+
+    def texte(self, morceau):
+        morceau = nettoyer_morceau(morceau)
+
+        if not morceau:
+            return
+
+        if self.premier_morceau:
+            self.premier_morceau = False
+
+            if morceau.startswith('"'):
+                morceau = morceau[1:]
+
+        if self.callback_stream and morceau:
+            self.callback_stream(morceau)
+
+        self.buffer_phrase += self.filtre_code.traiter(morceau)
+        segments, self.buffer_phrase = extraire_segments_tts(self.buffer_phrase)
+
+        for segment in segments:
+            if self.callback:
+                self.callback(segment)
+
+    def fin_appel(self):
+        """Fin d'un appel au modèle : la voix dit ce qui reste, avant l'outil."""
+        self.buffer_phrase += self.filtre_code.flush()
+
+        if self.buffer_phrase.strip() and self.callback:
+            self.callback(self.buffer_phrase.strip())
+
+        self.buffer_phrase = ""
+        self.filtre_code = FiltreTTSCODE()
+
+
 class Elise:
-    def __init__(self,model,outils):
-        self.model = model
-        self.conversation = [{"role":"system",
-                              "content": PROMPT_BASE + "\n\n" + PROMPT_PERSONNALITE }]
+    def __init__(self, outils, **options_couche):
+        """
+        outils : fonctions Python (signature + docstring = description).
+        options_couche : fournisseurs ou compteur à remplacer (tests).
+        """
+        # Historique neutre (voir services/modele/communs.py), sans prompt
+        # système : la couche du modèle l'ajoute.
+        self.conversation = []
         self.outils = outils
         self.outils_disponibles = {
             outil.__name__: outil
@@ -430,6 +372,11 @@ class Elise:
         self.id_modification_proposee = None
         # Confirmations qui attendent un moment sans question en cours.
         self.confirmations_en_file = []
+        self.couche = CoucheModele(
+            decrire_outils(outils),
+            self._executer_outil,
+            **options_couche
+        )
         initialiser_memoire()
 
 
@@ -479,12 +426,25 @@ class Elise:
         socle = lister_socle()
         ids_socle = {souvenir["id"] for souvenir in socle}
 
-        souvenirs = list(socle) + [
-            candidat["souvenir"]
-            for candidat in trouver_souvenirs_similaires(
+        try:
+            similaires = trouver_souvenirs_similaires(
                 message,
                 message_precedent
             )
+
+        except Exception as erreur:
+            # La recherche passe par Ollama (bge-m3). S'il est absent,
+            # Élise répond quand même, avec le socle seulement.
+            print(
+                "[MEMOIRE] Recherche impossible, socle seul :",
+                type(erreur).__name__,
+                flush=True
+            )
+            similaires = []
+
+        souvenirs = list(socle) + [
+            candidat["souvenir"]
+            for candidat in similaires
             if candidat["souvenir"]["id"] not in ids_socle
         ]
 
@@ -499,147 +459,29 @@ class Elise:
             )
         )
 
-    def _traiter_stream(self, stream, callback=None,callback_stream=None,debut_reponse=None):
-        filtre_code_tts = FiltreTTSCODE()
-        premier_chunk_recu = False
-        texte_complet = ""
-        dans_bloc_code = False
-        buffer_phrase = ""
-        tool_calls = []
-        dernier_chunk=None
-        premier_morceau_texte = True
-        for chunk in stream:
-            dernier_chunk = chunk
-            morceau = chunk.message.content or ""
-            morceau = nettoyer_morceau(morceau)
-            if morceau and not premier_chunk_recu and premier_morceau_texte:
-                premier_chunk_recu = True
-                premier_morceau_texte = False
-                if morceau.startswith('"'):
-                    morceau = morceau[1:]
-                if debut_reponse is not None:
-                    delai = time.perf_counter() - debut_reponse
-                    print(f"[PERF] Premier chunk LLM : {delai:.3f}s")
+    def _executer_outil(self, nom, arguments):
+        """Exécute un outil demandé par le modèle (arguments déjà validés)."""
+        fonction_cible = self.outils_disponibles.get(nom)
 
-            if callback_stream and morceau:
-                callback_stream(morceau)
+        if fonction_cible is None:
+            return {"succes": False, "erreur": f"outil inconnu : {nom}"}
 
-            texte_complet += morceau
-            texte_tts, dans_bloc_code = filtrer_code_pour_tts(
-                morceau,
-                dans_bloc_code
-            )
-            morceau_tts = filtre_code_tts.traiter(morceau)
+        print("[TOOL]", nom, apercu(arguments), flush=True)
 
-            if morceau_tts:
-                buffer_phrase += morceau_tts
+        try:
+            resultat = fonction_cible(**arguments)
 
-            segments, buffer_phrase = extraire_segments_tts(buffer_phrase)
+        except Exception as erreur:
+            print("[TOOL ERROR]", nom, type(erreur).__name__, flush=True)
 
-            for segment in segments:
-                if callback:
-                    callback(segment)
+            resultat = {
+                "succes": False,
+                "erreur": f"{type(erreur).__name__} : {erreur}"
+            }
 
-            if chunk.message.tool_calls:
-                tool_calls.extend(chunk.message.tool_calls)
+        print("[TOOL RESULT]", nom, apercu(resultat), flush=True)
 
-            print(morceau, end="", flush=True)
-        reste_tts = filtre_code_tts.flush()
-
-        if reste_tts:
-            buffer_phrase += reste_tts
-
-        if buffer_phrase.strip() and callback:
-            callback(buffer_phrase.strip())
-
-        print()
-        if dernier_chunk is not None:
-            if chunk.done:
-                print("\n=== PERF OLLAMA ===", flush=True)
-
-                print(
-                    f"total_duration      : {getattr(chunk, 'total_duration', None)}",
-                    flush=True
-                )
-
-                print(
-                    f"load_duration       : {getattr(chunk, 'load_duration', None)}",
-                    flush=True
-                )
-
-                print(
-                    f"prompt_eval_count   : {getattr(chunk, 'prompt_eval_count', None)}",
-                    flush=True
-                )
-
-                print(
-                    f"prompt_eval_duration: {getattr(chunk, 'prompt_eval_duration', None)}",
-                    flush=True
-                )
-
-                print(
-                    f"eval_count          : {getattr(chunk, 'eval_count', None)}",
-                    flush=True
-                )
-
-                print(
-                    f"eval_duration       : {getattr(chunk, 'eval_duration', None)}",
-                    flush=True
-                )
-
-                print("===================\n", flush=True)
-
-        return texte_complet, tool_calls
-
-    def _executer_outils(self, tool_calls):
-        nombre_executes = 0
-
-        for call in tool_calls:
-            fonction_cible = self.outils_disponibles.get(
-                call.function.name
-            )
-
-            if fonction_cible:
-                print(
-                    "[TOOL]",
-                    call.function.name,
-                    call.function.arguments,
-                    flush=True
-                )
-
-                try:
-                    resultat = fonction_cible(
-                        **call.function.arguments
-                    )
-
-                except Exception as erreur:
-                    print(
-                        "[TOOL ERROR]",
-                        call.function.name,
-                        repr(erreur),
-                        flush=True
-                    )
-
-                    resultat = {
-                        "succes": False,
-                        "erreur": f"{type(erreur).__name__} : {erreur}"
-                    }
-
-                print(
-                    "[TOOL RESULT]",
-                    resultat,
-                    flush=True
-                )
-
-                self.conversation.append({
-                    "role": "tool",
-                    "tool_name": call.function.name,
-                    "content": str(resultat)
-                })
-
-                nombre_executes += 1
-
-        return nombre_executes
+        return resultat
 
     def _memoriser_message(self, message, replique_precedente=None):
         analyse = analyser_message_pour_memoire(
@@ -653,7 +495,7 @@ class Elise:
             resultat = traiter_nouveau_souvenir(souvenir)
 
             print(
-                f"[MEMOIRE] {souvenir['contenu']} -> {resultat}"
+                f"[MEMOIRE] {apercu(souvenir['contenu'])} -> {apercu(resultat)}"
             )
 
             resultats.append(resultat)
@@ -666,7 +508,7 @@ class Elise:
             callback_confirmation=None,
             replique_precedente=None
     ):
-        print("[MEMOIRE] THREAD lancé pour :", repr(message), flush=True)
+        print("[MEMOIRE] THREAD lancé pour :", apercu(message), flush=True)
 
         try:
             resultats = self._memoriser_message(message, replique_precedente)
@@ -713,7 +555,7 @@ class Elise:
 
         texte_confirmation = construire_texte_confirmation(confirmation)
 
-        # Qwen doit savoir ce qui a été demandé si Jonathan répond à côté.
+        # Le modèle doit savoir ce qui a été demandé si Jonathan répond à côté.
         self.conversation.append({
             "role": "assistant",
             "content": texte_confirmation
@@ -756,6 +598,11 @@ class Elise:
             source="web"
     ):
         self._journaliser("user", message, source)
+
+        retires = tronquer_historique(self.conversation)
+
+        if retires:
+            print(f"[HISTORIQUE] {retires} message(s) ancien(s) retiré(s).", flush=True)
 
         # À lire avant d'ajouter le message de Jonathan et la réponse.
         replique_precedente = self._derniere_replique()
@@ -820,169 +667,31 @@ class Elise:
 
                 return texte_confirmation
 
-        self.conversation.append({
-            "role": "user",
-            "content": message
-        })
-
         contexte_memoire = self._recuperer_contexte_memoire(
             message,
             message_precedent
         )
 
-        messages_pour_reponse = [
-            message.copy()
-            for message in self.conversation
-        ]
-
-        contexte_temporel = obtenir_contexte_temporel()
-
-        messages_pour_reponse[0]["content"] += (
-                "\n\n"
-                + contexte_temporel
-        )
-
-        # Dans le message et non dans le système : mesuré le 2026-11-04,
-        # Qwen ignorait une allergie placée dans le système (0/4) et en
-        # tient compte ici (4/4). self.conversation reste sans mémoire.
-        if contexte_memoire:
-            messages_pour_reponse[-1]["content"] += (
-                    "\n\n"
-                    + contexte_memoire
-            )
-
         self.etat.changer("THINKING")
 
         try:
             self.debut_reponse = time.perf_counter()
+            sortie = SortieTexte(callback, callback_stream)
 
-            print("[PERF] Début reponse")
-            print("\n=== MESSAGES ENVOYÉS À QWEN ===")
-
-            for message_debug in messages_pour_reponse:
-                print(
-                    message_debug["role"],
-                    "=>",
-                    message_debug["content"]
-                )
-
-            print("=== FIN MESSAGES ===\n")
-
-            # ------------------------------------------------------------
-            # Premier appel au modèle
-            # ------------------------------------------------------------
-
-            stream = ollama.chat(
-                model=self.model,
-                messages=messages_pour_reponse,
-                tools=self.outils,
-                stream=True,
-                options={
-                    "num_predict": 4096,
-                    "num_ctx": TAILLE_CONTEXTE
-                },
-                think=False
+            # Mémoire dans le message de Jonathan, pour cette requête
+            # seulement : mesuré le 2026-11-04 avec Qwen, le modèle en
+            # tenait compte là (4/4) et l'ignorait dans le système (0/4).
+            # self.conversation reste sans mémoire.
+            reponse = self.couche.repondre(
+                self.conversation,
+                message,
+                contexte_memoire=contexte_memoire,
+                sur_texte=sortie.texte,
+                sur_fin_appel=sortie.fin_appel,
             )
 
-            texte_complet, tool_calls = self._traiter_stream(
-                stream,
-                callback,
-                callback_stream,
-                self.debut_reponse
-            )
-
-            texte_complet = nettoyer_reponse_complete(texte_complet)
-
-            message_assistant = {
-                "role": "assistant",
-                "content": texte_complet
-            }
-
-            if tool_calls:
-                message_assistant["tool_calls"] = tool_calls
-
-            self.conversation.append(message_assistant)
-
-            # ------------------------------------------------------------
-            # Boucle multi-tools
-            # ------------------------------------------------------------
-
-            tour_outils = 0
-
-            while tool_calls and tour_outils < MAX_TOURS_OUTILS:
-                tour_outils += 1
-
-                print(
-                    f"[TOOLS] Tour {tour_outils}/{MAX_TOURS_OUTILS}",
-                    flush=True
-                )
-
-                self._executer_outils(tool_calls)
-
-                # Système (date) et message (mémoire) enrichis, puis
-                # ce qui s'est ajouté depuis : réponses et outils.
-                # self.conversation reste sans contexte temporaire.
-                messages_tour = (
-                    messages_pour_reponse
-                    + self.conversation[len(messages_pour_reponse):]
-                )
-
-                stream = ollama.chat(
-                    model=self.model,
-                    messages=messages_tour,
-                    tools=self.outils,
-                    stream=True,
-                    options={
-                        "num_predict": 4096,
-                        "num_ctx": TAILLE_CONTEXTE
-                    },
-                    think=False
-                )
-
-                texte_complet, tool_calls = self._traiter_stream(
-                    stream,
-                    callback,
-                    callback_stream,
-                    self.debut_reponse
-                )
-
-                texte_complet = nettoyer_reponse_complete(texte_complet)
-
-                message_assistant = {
-                    "role": "assistant",
-                    "content": texte_complet
-                }
-
-                if tool_calls:
-                    message_assistant["tool_calls"] = tool_calls
-
-                self.conversation.append(message_assistant)
-
-            # ------------------------------------------------------------
-            # Sécurité anti-boucle infinie
-            # ------------------------------------------------------------
-
-            if tool_calls:
-                print(
-                    "[TOOLS] Limite maximale de tours atteinte.",
-                    flush=True
-                )
-
-                texte_complet = (
-                    "Je n'ai pas réussi à terminer l'action correctement."
-                )
-
-                self.conversation.append({
-                    "role": "assistant",
-                    "content": texte_complet
-                })
-
-                if callback_stream:
-                    callback_stream(texte_complet)
-
-            # ------------------------------------------------------------
-            # Fin de réponse
-            # ------------------------------------------------------------
+            self.conversation.extend(reponse.nouveaux_messages)
+            texte_complet = nettoyer_reponse_complete(reponse.texte)
 
             self._journaliser("assistant", texte_complet, source)
 

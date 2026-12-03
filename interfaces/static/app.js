@@ -6,11 +6,30 @@ creerControleService(
     "whisper-toggle"
 );
 
-creerControleService(
-    "qwen",
-    "qwen-dot",
-    "qwen-toggle"
-);
+// Dépense du mois (estimation locale) et mode secours.
+function afficherBudget(etat) {
+    const texte = document.getElementById("budget");
+    const dot = document.getElementById("budget-dot");
+    const euros = (valeur) => valeur.toFixed(2).replace(".", ",");
+
+    let contenu =
+        `Budget : ${euros(etat.depense_euros)} € / ${euros(etat.plafond_euros)} €`;
+
+    if (etat.secours) {
+        contenu += " (modèle de secours)";
+    }
+
+    texte.textContent = contenu;
+
+    const normal = !etat.secours && !etat.plafond_atteint;
+    dot.classList.toggle("on", normal);
+    dot.classList.toggle("off", !normal);
+}
+
+fetch("/budget")
+    .then((reponse) => reponse.json())
+    .then(afficherBudget)
+    .catch((erreur) => console.error("Erreur budget :", erreur));
 console.log("[MARKED TEST]", marked.parse("**Salut**"));
 
 const conversation = document.getElementById("conversation");
@@ -325,6 +344,11 @@ socket.addEventListener("message", (event) => {
     }
     if (donnees.type === "calendrier_modifie") {
         chargerEvenements();
+        return;
+    }
+
+    if (donnees.type === "budget") {
+        afficherBudget(donnees);
         return;
     }
 

@@ -15,15 +15,16 @@ import sqlite3
 import tempfile
 import threading
 import time
-import types
 import unittest
 import zlib
 from datetime import datetime, timedelta
+from pathlib import Path
 from unittest import mock
 
 from core import elise, memoire
 from modules import memoire as outils
-from services.ollama import TAILLE_CONTEXTE
+from services.modele.budget import CompteurDepenses
+from tests.faux_modele import FauxFournisseur, tour_outil, tour_texte
 
 
 def faux_embedding(texte):
@@ -71,29 +72,26 @@ class BaseTemporaire(unittest.TestCase):
         )
 
 
-class FauxMorceau:
-    def __init__(self, contenu, appels_outils=None):
-        self.message = types.SimpleNamespace(
-            content=contenu,
-            tool_calls=appels_outils
-        )
-        self.done = True
-
-
 class AvecElise(BaseTemporaire):
-    """Élise réelle, Ollama simulé : réponses données par self.reponses."""
+    """
+    Élise réelle, modèle simulé (tests/faux_modele.py) : réponses données
+    par self.reponse(), requêtes notées dans self.appels.
+    """
 
     def setUp(self):
         super().setUp()
-        self.reponses = []
-        self.appels = []
+        self.creer_elise([])
 
-        def faux_chat(**arguments):
-            self.appels.append(arguments)
-            return iter([self.reponses.pop(0)])
-
-        self.simuler(elise.ollama, "chat", faux_chat)
-        self.elise = elise.Elise("fictif", [])
+    def creer_elise(self, outils):
+        self.fournisseur = FauxFournisseur()
+        self.appels = self.fournisseur.requetes
+        self.elise = elise.Elise(
+            outils,
+            conversation=self.fournisseur,
+            complexe=self.fournisseur,
+            secours=FauxFournisseur(),
+            compteur=CompteurDepenses(Path(self.dossier) / "depenses.json"),
+        )
         self.simuler(
             self.elise,
             "_lancer_memorisation_background",
@@ -101,7 +99,7 @@ class AvecElise(BaseTemporaire):
         )
 
     def reponse(self, texte):
-        self.reponses.append(FauxMorceau(texte))
+        self.fournisseur.tours.append(tour_texte(texte))
 
 
 class TestJournal(AvecElise):
@@ -226,22 +224,31 @@ class TestSocle(AvecElise):
         self.reponse("Salut.")
         self.elise.repondre("bonjour")
 
-        messages = self.appels[0]["messages"]
+        requete = self.appels[0]
 
-        self.assertTrue(messages[-1]["content"].startswith("bonjour"))
-        self.assertIn("arachides", messages[-1]["content"])
-        self.assertIn("(noté le ", messages[-1]["content"])
-        self.assertNotIn("arachides", messages[0]["content"])
+        self.assertTrue(requete["message"].startswith("bonjour"))
+        self.assertIn("arachides", requete["message"])
+        self.assertIn("(noté le ", requete["message"])
+        self.assertNotIn("arachides", requete["systeme"])
+
+    def test_recherche_impossible_sans_blocage(self):
+        self.ajouter("Jonathan est allergique aux arachides.", "personnel", 10)
+
+        def panne(*arguments):
+            raise ConnectionError("Ollama absent")
+
+        self.simuler(elise, "trouver_souvenirs_similaires", panne)
+        self.reponse("Salut.")
+
+        self.assertEqual(self.elise.repondre("bonjour"), "Salut.")
+        self.assertIn("arachides", self.appels[0]["message"])
 
     def test_souvenir_du_socle_cite_une_seule_fois(self):
         self.ajouter("Jonathan est allergique aux arachides.", "personnel", 10)
         self.reponse("Non.")
         self.elise.repondre("Jonathan est allergique aux arachides ?")
 
-        self.assertEqual(
-            self.appels[0]["messages"][-1]["content"].count("noté le"),
-            1
-        )
+        self.assertEqual(self.appels[0]["message"].count("noté le"), 1)
 
     def test_historique_garde_le_message_d_origine(self):
         self.ajouter("Jonathan est allergique aux arachides.", "personnel", 10)
@@ -250,55 +257,33 @@ class TestSocle(AvecElise):
         self.elise.repondre("bonjour")
         self.elise.repondre("et là")
 
-        for message in self.elise.conversation[1:]:
+        for message in self.elise.conversation:
             self.assertNotIn("arachides", message["content"])
 
-        messages = self.appels[1]["messages"]
-        self.assertEqual(
-            sum("arachides" in message["content"] for message in messages),
-            1
-        )
+        requete = self.appels[1]
+        textes = [message["content"] for message in requete["historique"]]
+        textes.append(requete["message"])
+        self.assertEqual(sum("arachides" in texte for texte in textes), 1)
 
     def test_memoire_conservee_apres_un_outil(self):
         self.ajouter("Jonathan est allergique aux arachides.", "personnel", 10)
 
         def outil_fictif():
+            """Outil de test."""
             return "ok"
 
-        self.elise.outils_disponibles["outil_fictif"] = outil_fictif
-        appel_outil = types.SimpleNamespace(
-            function=types.SimpleNamespace(name="outil_fictif", arguments={})
-        )
-        self.reponses.append(FauxMorceau("", [appel_outil]))
+        self.creer_elise([outil_fictif])
+        self.fournisseur.tours.append(tour_outil("outil_fictif"))
         self.reponse("Fini.")
 
         self.assertEqual(self.elise.repondre("bonjour"), "Fini.")
 
-        second_tour = self.appels[1]["messages"]
-        self.assertTrue(any(
-            message["role"] == "user" and "arachides" in message["content"]
-            for message in second_tour
-        ))
-        self.assertTrue(any(
-            message["role"] == "tool" for message in second_tour
-        ))
-
-    def test_taille_de_contexte_sur_tous_les_appels(self):
-        def outil_fictif():
-            return "ok"
-
-        self.elise.outils_disponibles["outil_fictif"] = outil_fictif
-        appel_outil = types.SimpleNamespace(
-            function=types.SimpleNamespace(name="outil_fictif", arguments={})
+        second_tour = self.appels[1]
+        self.assertIn("arachides", second_tour["message"])
+        self.assertEqual(
+            second_tour["resultats"],
+            [("outil_fictif", '"ok"', False)]
         )
-        self.reponses.append(FauxMorceau("", [appel_outil]))
-        self.reponse("Fini.")
-        self.elise.repondre("bonjour")
-
-        self.assertEqual(len(self.appels), 2)
-
-        for appel in self.appels:
-            self.assertEqual(appel["options"]["num_ctx"], TAILLE_CONTEXTE)
 
 
 class TestReindexation(BaseTemporaire):

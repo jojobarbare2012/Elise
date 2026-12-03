@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from core.confirmation_vocale import ConfirmationVocale
 from core.elise import Elise, decouper_pour_tts
+from core.journal import apercu
 from modules.applications import lancer_application_locale
 from modules.taches import (
     outil_ajouter_tache,
@@ -28,7 +29,6 @@ from fastapi.staticfiles import StaticFiles
 from threading import Thread, Event, Lock
 from services import stt, tts
 import asyncio
-from services import ollama
 from fastapi import WebSocket, WebSocketDisconnect
 import time
 import sys
@@ -43,8 +43,6 @@ sys.stdout.reconfigure(
 
 
 
-
-qwen_actif = True
 app = FastAPI()
 @app.middleware("http")
 async def desactiver_cache_dev(request, call_next):
@@ -69,7 +67,6 @@ if not stt.demarrer():
 print("[WEB INIT] avant Elise", flush=True)
 
 assistant = Elise(
-    config.MODELE_CONVERSATION,
     [
         lancer_application_locale,
         outil_ajouter_tache,
@@ -117,7 +114,7 @@ class MessageUtilisateur(BaseModel):
 def envoyer_confirmation_memoire(texte):
     print(
         "[MEM CONF] callback appelé",
-        repr(texte),
+        apercu(texte),
         flush=True
     )
     envoyer_evenement_websocket({
@@ -150,14 +147,6 @@ def lire_confirmation_en_attente():
 
 @app.post("/message")
 def recevoir_message(donnees: MessageUtilisateur):
-    if not qwen_actif:
-        def qwen_desactive():
-            yield "Qwen est actuellement désactivé."
-
-        return StreamingResponse(
-            qwen_desactive(),
-            media_type="text/plain"
-        )
     reponse = assistant.repondre(donnees.message)
 
     return {
@@ -192,14 +181,6 @@ def lire_stream(file_stream: FileResponse):
 
 @app.post("/message-stream")
 def recevoir_message_stream(donnees: MessageUtilisateur):
-    if not qwen_actif:
-        def qwen_desactive():
-            yield "Qwen est actuellement désactivé."
-
-        return StreamingResponse(
-            qwen_desactive(),
-            media_type="text/plain"
-        )
     file_stream = Queue()
     thread = Thread(
         target=worker_reponse,
@@ -330,7 +311,7 @@ def worker_vocal():
                 "contenu": message
             })
 
-            print("Vous :", message)
+            print("Vous :", apercu(message))
 
             try:
                 assistant.repondre(
@@ -380,7 +361,7 @@ def envoyer_evenement_websocket(evenement):
 
     print(
         "[WS] tentative envoi :",
-        evenement,
+        evenement.get("type"),
         "| clients connectés :",
         len(clients),
         "| boucle asyncio :",
@@ -418,6 +399,15 @@ def notifier_calendrier_modifie(action, id_evenement):
 
 
 abonner_modifications(notifier_calendrier_modifie)
+
+# Dépense du mois et mode secours, après chaque réponse.
+assistant.couche.abonner(envoyer_evenement_websocket)
+
+
+@app.get("/budget")
+def route_budget():
+    return assistant.couche.etat_budget()
+
 
 @app.get("/")
 def afficher_interface():
@@ -507,41 +497,3 @@ def route_arreter_whisper():
         "service": "whisper",
         "actif": False if succes else stt.est_actif()
     }
-
-@app.get("/services/qwen")
-def etat_qwen():
-    return {
-        "service": "qwen",
-        "actif": qwen_actif
-    }
-
-
-@app.post("/services/qwen/demarrer")
-def route_demarrer_qwen():
-    global qwen_actif
-
-    succes = ollama.charger_modele()
-
-    if succes:
-        qwen_actif = True
-
-    return {
-        "service": "qwen",
-        "actif": qwen_actif
-    }
-
-
-@app.post("/services/qwen/arreter")
-def route_arreter_qwen():
-    global qwen_actif
-
-    succes = ollama.decharger_modele()
-
-    if succes:
-        qwen_actif = False
-
-    return {
-        "service": "qwen",
-        "actif": qwen_actif
-    }
-

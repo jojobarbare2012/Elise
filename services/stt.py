@@ -9,6 +9,7 @@ import gc
 from threading import Lock
 
 import config
+from core.journal import apercu
 
 
 # Contraire à la règle « audio jamais écrit sur le disque » (D100) :
@@ -171,7 +172,7 @@ class STT:
 
         print(
             "[STT] Transcription :",
-            repr(texte),
+            apercu(texte),
             flush=True
         )
 

@@ -39,6 +39,10 @@ data/memoire.db
 data/calendrier.db
 data/profil.json
 
+# Dépenses de l'API (estimation locale, recréée automatiquement)
+data/depenses.json
+data/depenses.tmp
+
 # Spotify : configuration du compte et jeton de connexion
 data/spotify.json
 data/spotify_jeton.json

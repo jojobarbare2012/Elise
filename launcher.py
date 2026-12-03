@@ -212,13 +212,8 @@ else:
     else:
         print("[SETUP] ollama ERROR", flush=True)
 
-print("[SETUP] qwen LOADING", flush=True)
-
-if ollama.charger_modele():
-    print("[SETUP] qwen READY", flush=True)
-
-else:
-    print("[SETUP] qwen ERROR", flush=True)
+# Le modèle de conversation est distant (API Claude) : plus rien à
+# précharger. Ollama sert à la mémoire et au secours, chargés à la demande.
 
 
 processus_web = None
@@ -256,6 +251,7 @@ finally:
 
     arreter_processus(processus_web, "serveur web")
     arreter_port_web()
+    # Libère la mémoire graphique si le secours a servi.
     ollama.decharger_modele()
 
     if os.path.exists(FICHIER_SHUTDOWN):
