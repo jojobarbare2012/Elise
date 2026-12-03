@@ -1,6 +1,6 @@
 # Installation d'Élise (Windows 11)
 
-Phase 1, étapes 1.0 à 1.2. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
+Phase 1, étapes 1.0 à 1.3. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
 
 ## 1. Prérequis
 
@@ -12,7 +12,7 @@ Phase 1, étapes 1.0 à 1.2. Tout tourne sur le PC, sauf le modèle de conversat
 | **Node.js** (version LTS) | Interface Tauri (`npx tauri dev`) | `npm --version` |
 | **Rust** (rustup) et les outils de compilation C++ de Visual Studio | Compilation de la coque Tauri | `cargo --version` |
 | **Ollama** | Mémoire (extraction, recherche) et modèle de secours | `ollama --version` |
-| Pilote NVIDIA à jour | Whisper sur la carte graphique (jusqu'à l'étape 1.3) | `nvidia-smi` |
+| Pilote NVIDIA à jour | Modèles locaux d'Ollama (mémoire, secours) | `nvidia-smi` |
 
 ## 2. Installation
 
@@ -65,6 +65,24 @@ Essai de la voix seule, au casque (premier son et coupure mesurés) :
 .venv\Scripts\python.exe -m services.voix --essai
 ```
 
+## 2 quater. Écoute (Parakeet)
+
+La reconnaissance vocale est Parakeet TDT 0.6B v3, sur le processeur (aucune VRAM). Le modèle (environ 600 Mo) est téléchargé au premier lancement s'il n'est pas déjà sur le PC depuis la phase 0. L'audio du micro reste en mémoire : rien n'est écrit sur le disque.
+
+Essai sur tes enregistrements de la phase 0 (taux d'erreur et délai) :
+
+```powershell
+.venv\Scripts\python.exe -m services.essai_ecoute --dossier D:\EliseV0\phase0\stt\enregistrements
+```
+
+Essai en direct au micro (Ctrl+C pour arrêter) :
+
+```powershell
+.venv\Scripts\python.exe -m services.essai_ecoute --micro
+```
+
+Les erreurs de vocabulaire connues se corrigent dans `config.py` (`CORRECTIONS_VOCABULAIRE`).
+
 ## 3. Lancement
 
 ```powershell
@@ -102,23 +120,18 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 - **Un seul environnement Python** (`.venv`). L'ancien `.venv_tts` ne sert plus et peut être supprimé.
 - **WSL et Fish Speech ne sont plus utilisés.** Le service `fish-elise` peut rester installé dans WSL : Élise ne le démarre plus.
 - **Conversation par l'API Claude** (étape 1.1) au lieu de Qwen 3 14B : la carte graphique est libérée. Le modèle de secours n'est chargé que s'il sert.
+- **Écoute Parakeet** (étape 1.3) au lieu de Whisper : plus précise, sur le processeur, fin de phrase en 0,5 s au lieu de 1,3 s, texte provisoire affiché pendant que tu parles. Whisper et son bouton dans l'interface ont disparu.
 - **Voix Pocket TTS** (étape 1.2) au lieu de Fish Speech : sur le processeur, en flux, coupable à tout moment (bouton « Couper la voix » ou touche Échap). L'interface s'ouvre une fois la voix prête. Comme dans la V0, Élise parle en mode vocal ; les messages écrits reçoivent une réponse écrite.
 
 ## 7. En cas de problème
 
 - **Élise ne parle pas.** Le journal `logs/web.log` indique `[VOIX] Pocket TTS indisponible : ...`. Le plus souvent : pas de connexion Hugging Face (section 2 ter), ou conditions du modèle non acceptées.
 
-- **`cublas64_12.dll` ou `cudnn` introuvable au chargement de Whisper.** Whisper (faster-whisper) a besoin des bibliothèques CUDA 12 et cuDNN 9. Elles sont normalement fournies par PyTorch ; sinon, les installer dans `.venv` :
-
-  ```powershell
-  .venv\Scripts\python.exe -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
-  ```
-
 - **« Je n'arrive pas à joindre mon modèle principal ».** Vérifier le fichier `.env` et la connexion Internet. Le journal `logs/web.log` indique la cause (ligne `[MODELE] ... indisponible : ...`).
 
 - **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
 
-## 8. Vérifier une installation neuve (validation des étapes 1.0 à 1.2)
+## 8. Vérifier une installation neuve (validation des étapes 1.0 à 1.3)
 
 1. Cloner le dépôt dans un nouveau dossier.
 2. Lancer `installer.ps1`.

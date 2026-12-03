@@ -29,8 +29,8 @@ node_modules/
 logs/
 *.log
 
-# Fichiers temporaires (le dossier est gardé grâce à .gitkeep,
-# car stt.py écrit dans data/temp/ sans le créer)
+# Fichiers temporaires (plus rien n'y est écrit depuis l'étape 1.3 :
+# l'audio du micro reste en mémoire)
 data/temp/*
 !data/temp/.gitkeep
 

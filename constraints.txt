@@ -1,7 +1,7 @@
 # Versions exactes qui marchent sur le PC de Jonathan (pip freeze du 2026-12-03,
-# étape 1.2 validée). L'installeur les impose aussi aux dépendances indirectes :
+# étape 1.2 validée). onnx-asr : version de la phase 0 (.venv_stt). L'installeur les impose aussi aux dépendances indirectes :
 # une nouvelle version d'une bibliothèque ne casse plus Élise sans prévenir
-# (PyAV 19 avait cassé Whisper).
+# (PyAV 19 avait cassé Whisper, retiré depuis).
 #
 # Pour mettre à jour : changer la version ici, tester, puis valider.
 # torch vient de l'index de PyTorch (CUDA 12.8) : voir installer.ps1.
@@ -9,17 +9,14 @@ annotated-doc==0.0.7
 annotated-types==0.8.0
 anthropic==2.16.0
 anyio==4.16.0
-av==18.1.1
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
 colorama==0.4.6
-ctranslate2==4.9.1
 docstring_parser==0.18.0
 einops==0.8.2
 fastapi==0.165.0
-faster-whisper==1.2.1
 filelock==4.2.4
 flatbuffers==25.12.19
 fsspec==2026.9.0
@@ -41,6 +38,7 @@ mpmath==1.3.0
 networkx==3.7
 numpy==2.5.5
 ollama==0.6.4
+onnx-asr==0.12.0
 onnxruntime==1.32.0
 opentelemetry-api==1.45.3
 packaging==26.4

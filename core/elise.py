@@ -62,7 +62,7 @@ def filtrer_code_pour_tts(texte, dans_bloc_code):
 
 
 def normaliser_reponse_confirmation(message: str):
-    # "Oui." (Whisper), " OK ! " → "oui", "ok"
+    # "Oui." (transcription), " OK ! " → "oui", "ok"
     message = message.lower().strip(" \t\n.!?,;…")
     message = " ".join(message.split())
 

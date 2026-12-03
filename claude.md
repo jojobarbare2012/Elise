@@ -98,8 +98,10 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
 - Étape 1.2 (voix) : **validée le 2026-12-03** au casque. Premier son 0,10 s
   (médiane), coupure 119 ms dont 100 ms de latence de la carte son (piste :
   WASAPI). Bonne voix, nombres bien lus, coupure par bouton et Échap.
-- Prochaine étape : **1.3 (écoute)** : reconnaissance en flux (Parakeet),
-  fin de phrase rapide.
+- Étape **1.3 (écoute)** : écrite (Parakeet sur le processeur, audio en
+  mémoire, fin de phrase 0,5 s avec marge si inachevée, texte partiel,
+  correction ; Whisper retiré). Reste à valider sur le PC :
+  `python -m services.essai_ecoute --dossier <enregistrements de la phase 0>`.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -128,7 +130,8 @@ Tauri (src-tauri/src/lib.rs)
           ├─ services.modele       couche du modèle (étape 1.1) : API Claude
           │                        (Haiku, Sonnet sur demande), secours Ollama,
           │                        boucle d'outils, cache, budget, historique
-          ├─ services.stt          Whisper medium (CUDA) + Silero VAD
+          ├─ services.stt          Silero VAD + Parakeet (processeur), en mémoire,
+          │                        fin de phrase 0,5 s, texte partiel, correction
           ├─ services.tts          GestionnaireTTS : phrases → normalisation →
           │                        Pocket TTS en flux (services.voix) → lecture par
           │                        blocs de 20 ms ; interrompre() coupe tout
@@ -156,6 +159,13 @@ Repères techniques utiles :
   estimées dans `data/depenses.json`, alerte à 80 %, secours au plafond ou si
   l'API est injoignable. Sonnet si la phrase contient un déclencheur
   (`config.DECLENCHEURS_COMPLEXE`).
+- **Écoute** (`services/stt.py`, `services/correction_stt.py`) : Silero
+  détecte la parole, Parakeet transcrit (audio en mémoire). Fin de phrase après
+  `FIN_DE_PHRASE_S` de silence ; si le texte finit par « et », « parce que »…,
+  attente de `MARGE_PHRASE_INACHEVEE_S` en plus. Texte partiel transcrit dans un
+  fil à part (événement `transcription_partielle`). Correction : vocabulaire
+  par expressions régulières, commandes courtes par ressemblance (seuil 0,75,
+  4 mots au plus). Essai : `python -m services.essai_ecoute`.
 - **Voix** (`services/voix/`) : `normalisation.py` écrit nombres, heures,
   dates, unités et symboles en lettres (avant `nettoyer_texte` de la V0) ;
   `pocket.py` charge Pocket TTS et la voix clonée (cache dans `data/voices/`) ;
@@ -185,8 +195,6 @@ Repères techniques utiles :
 - `EtatElise` modifié par plusieurs threads.
 - Le micro ne réécoute qu'après la fin de la lecture : aucune interruption
   possible.
-- La reconnaissance vocale écrit l'audio dans `data/temp/micro_capture.wav`
-  (contraire à la règle « audio jamais conservé »).
 - Journaux : le cœur, le serveur et la reconnaissance vocale n'affichent plus le
   contenu des échanges (`config.JOURNAUX_DETAILLES`), mais `core/memoire.py`
   affiche encore les souvenirs analysés (à traiter en phase 2).
@@ -209,7 +217,7 @@ Repères techniques utiles :
 - Le lanceur réutilise un serveur déjà actif sur le port 8000 : après une mise
   à jour, un ancien serveur resté ouvert continue de tourner avec l'ancien code.
 - Versions figées dans `constraints.txt` (pip freeze du PC, 2026-12-03) depuis
-  que PyAV 19 a cassé Whisper. Toute nouvelle dépendance doit y être ajoutée
+  que PyAV 19 a cassé Whisper (retiré depuis). Toute nouvelle dépendance doit y être ajoutée
   avec la version testée.
 
 ## Environnement
@@ -220,7 +228,7 @@ Repères techniques utiles :
 - Lancement complet : `npx tauri dev`. Web seul :
   `python -m uvicorn interfaces.web:app --host 127.0.0.1 --port 8000`
   (depuis la racine du projet, pour les imports).
-- Tests : `python -m unittest tests.test_memoire tests.test_modele tests.test_voix`
+- Tests : `python -m unittest tests.test_memoire tests.test_modele tests.test_voix tests.test_ecoute tests.test_confirmation_vocale`
   (sans réseau, ni Ollama, ni carte son ; les tests sur vrais modèles sont sautés s'il est absent).
 - Validation de la couche sur les scénarios de la phase 0 (appels réels,
   quelques centimes) : `python -m phase0.test_modeles --passage 6`.
