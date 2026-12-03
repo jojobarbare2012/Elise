@@ -98,10 +98,20 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
 - Étape 1.2 (voix) : **validée le 2026-12-03** au casque. Premier son 0,10 s
   (médiane), coupure 119 ms dont 100 ms de latence de la carte son (piste :
   WASAPI). Bonne voix, nombres bien lus, coupure par bouton et Échap.
-- Étape **1.3 (écoute)** : écrite (Parakeet sur le processeur, audio en
-  mémoire, fin de phrase 0,5 s avec marge si inachevée, texte partiel,
-  correction ; Whisper retiré). Reste à valider sur le PC :
-  `python -m services.essai_ecoute --dossier <enregistrements de la phase 0>`.
+- Étape 1.3 (écoute) : **validée le 2026-12-03**. Sur les enregistrements de
+  la phase 0 : texte prêt 0,64 s après la parole (médiane, dont 0,5 s de
+  silence ; V0 : 1,3 s + Whisper), 15,1 % d'erreur comparable (13,1 % en
+  phase 0). Texte partiel et réponse vérifiés dans Élise.
+- À traiter à l'étape 1.5 :
+  - **commandes très courtes** : « Élise, mode muet » est transcrit dans une
+    autre langue (« Рис манви ») car Parakeet devine la langue. Pistes :
+    commande plus longue, rejet d'un texte non latin, détecteur de mots-clés ;
+  - **première réponse lente** (quelques secondes) : cache du prompt froid,
+    connexion à l'API et chargement de bge-m3 au premier message. Pistes :
+    préchauffage au démarrage (requête `max_tokens: 0`, bge-m3 chargé) ;
+    mesurer d'abord quelle part domine.
+- Prochaine étape : **1.4 (conversation)** : écoute permanente, réveil par
+  « Élise », fenêtre de conversation, interruption à la voix.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
