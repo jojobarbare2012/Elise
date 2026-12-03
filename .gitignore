@@ -42,7 +42,7 @@ data/profil.json
 # Voix clonée : fichiers recalculés depuis data/voices/voix_elise.wav
 data/voices/reference_elise.wav
 data/voices/reference_elise_x*.wav
-data/voices/voix_elise.safetensors
+data/voices/voix_elise*.safetensors
 
 # Dépenses de l'API (estimation locale, recréée automatiquement)
 data/depenses.json

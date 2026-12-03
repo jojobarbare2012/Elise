@@ -94,14 +94,18 @@ def essai_vitesse(moteur, vitesses):
     from services.tts import nettoyer_texte
     from services.voix.lecture import LecteurAudio
     from services.voix.normalisation import normaliser_pour_la_voix
-    from services.voix.pocket import preparer_reference
     from services.voix.vitesse import accelerer
 
     texte = nettoyer_texte(normaliser_pour_la_voix(PARAGRAPHE_VITESSE))
-    reference = preparer_reference()
-    audio_reference, frequence_reference = sf.read(str(reference), dtype="float32")
+    # Toujours à partir de l'extrait non accéléré, quelle que soit la config.
+    audio_reference, frequence_reference = sf.read(
+        str(config.CHEMIN_VOIX_SOURCE), dtype="float32", always_2d=True
+    )
+    audio_reference = audio_reference.mean(axis=1)[: int(config.DUREE_REFERENCE_VOIX_S * frequence_reference)]
+    chemin_normal = config.DOSSIER_DATA / "voices" / "reference_elise_x1.00.wav"
+    sf.write(str(chemin_normal), audio_reference, frequence_reference, subtype="PCM_16")
 
-    versions = [("normale", moteur.etat_voix, 1.0)]
+    versions = [("normale", moteur.modele.get_state_for_audio_prompt(chemin_normal), 1.0)]
 
     for vitesse in vitesses:
         chemin = config.DOSSIER_DATA / "voices" / f"reference_elise_x{vitesse:.2f}.wav"
@@ -115,7 +119,7 @@ def essai_vitesse(moteur, vitesses):
         versions.append((f"A x{vitesse:.2f} (extrait accéléré)", moteur.modele.get_state_for_audio_prompt(chemin), 1.0))
 
     for vitesse in vitesses:
-        versions.append((f"B x{vitesse:.2f} (audio accéléré)", moteur.etat_voix, vitesse))
+        versions.append((f"B x{vitesse:.2f} (audio accéléré)", versions[0][1], vitesse))
 
     lecteur = LecteurAudio(moteur.frequence)
     lecteur.demarrer()

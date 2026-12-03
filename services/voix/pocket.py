@@ -37,7 +37,7 @@ class MoteurPocket:
         from pocket_tts import export_model_state
 
         source = config.CHEMIN_VOIX_SOURCE
-        cache = config.CHEMIN_VOIX_ETAT
+        cache = avec_vitesse(config.CHEMIN_VOIX_ETAT)
 
         if cache.exists() and cache.stat().st_mtime >= source.stat().st_mtime:
             try:
@@ -67,22 +67,37 @@ class MoteurPocket:
             yield morceau.detach().float().cpu().numpy().reshape(-1)
 
 
+def avec_vitesse(chemin):
+    """« voix_elise.safetensors » -> « voix_elise_x1.15.safetensors » (si vitesse ≠ 1)."""
+    if abs(config.VITESSE_VOIX - 1.0) < 1e-3:
+        return chemin
+
+    return chemin.with_name(f"{chemin.stem}_x{config.VITESSE_VOIX:.2f}{chemin.suffix}")
+
+
 def preparer_reference():
-    """La voix de la V0 en WAV mono, coupée à 15 s (comme en phase 0)."""
+    """
+    La voix de la V0 en WAV mono, coupée à 15 s (comme en phase 0), puis
+    accélérée de config.VITESSE_VOIX sans changer la hauteur.
+    """
     import soundfile as sf
 
+    from .vitesse import accelerer
+
     source = config.CHEMIN_VOIX_SOURCE
-    reference = config.CHEMIN_VOIX_REFERENCE
+    reference = avec_vitesse(config.CHEMIN_VOIX_REFERENCE)
 
     if reference.exists() and reference.stat().st_mtime >= source.stat().st_mtime:
         return reference
 
-    audio, frequence = sf.read(str(source), always_2d=True)
+    audio, frequence = sf.read(str(source), always_2d=True, dtype="float32")
     audio = audio.mean(axis=1)[: int(config.DUREE_REFERENCE_VOIX_S * frequence)]
+    audio = accelerer(audio, config.VITESSE_VOIX, frequence)
     sf.write(str(reference), audio, frequence, subtype="PCM_16")
 
     print(
-        f"[VOIX] Référence préparée : {reference.name} ({len(audio) / frequence:.1f} s)",
+        f"[VOIX] Référence préparée : {reference.name} ({len(audio) / frequence:.1f} s, "
+        f"vitesse x{config.VITESSE_VOIX:.2f})",
         flush=True
     )
     return reference

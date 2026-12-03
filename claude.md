@@ -63,7 +63,8 @@ terminal, le niveau s'applique commande par commande.
   factuelle, technique ou de sécurité). Alertes de danger : messages prédéfinis
   déclenchés par mots-clés, indépendants du modèle.
 - **Voix (synthèse)** : **Pocket TTS** (Kyutai), voix de la V0 clonée, **sur le
-  processeur**, en flux (premier son ≈ 0,08 s). Nombres écrits en toutes lettres
+  processeur**, en flux (premier son ≈ 0,08 s). Débit : extrait de clonage
+  accéléré ×1,15 (`VITESSE_VOIX`, choisi à l'oreille le 2026-12-03). Nombres écrits en toutes lettres
   avant la synthèse. La nuit : voix basse (vrai chuchotement reporté).
   Le clonage exige un compte Hugging Face ayant accepté les conditions du modèle.
 - **Reconnaissance vocale** : **Parakeet TDT 0.6B v3** (onnx-asr) **sur le

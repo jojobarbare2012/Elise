@@ -170,9 +170,16 @@ LANGUE_VOIX = "french"
 # Voix de la V0, clonée : seules les 15 premières secondes servent.
 CHEMIN_VOIX_SOURCE = DOSSIER_DATA / "voices" / "voix_elise.wav"
 DUREE_REFERENCE_VOIX_S = 15
-# Fichiers recalculés si la source change (jamais suivis par Git).
+# Fichiers recalculés si la source change (jamais suivis par Git). Leur nom
+# reprend la vitesse, pour qu'un changement de vitesse les refasse.
 CHEMIN_VOIX_REFERENCE = DOSSIER_DATA / "voices" / "reference_elise.wav"
 CHEMIN_VOIX_ETAT = DOSSIER_DATA / "voices" / "voix_elise.safetensors"
+
+# Débit : l'extrait de clonage est accéléré d'autant (même hauteur), et
+# Pocket imite son rythme. Choisi à l'oreille le 2026-12-03 : 1,15 (la voix
+# parle environ 1,1 fois plus vite ; 1,20 était trop rapide). 1.0 = débit de
+# la V0.
+VITESSE_VOIX = 1.15
 
 # Taille des blocs envoyés à la carte son : délai maximal d'une coupure,
 # hors latence du périphérique.
