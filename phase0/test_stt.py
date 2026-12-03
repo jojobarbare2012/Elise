@@ -200,6 +200,11 @@ def moteur_whisper_turbo():
 
 
 def moteur_kyutai():
+    import os
+
+    # transformers compile le modèle pendant la génération, ce qui exige Triton,
+    # absent sous Windows : on coupe la compilation (aussi via disable_compile ci-dessous).
+    os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
     from transformers import KyutaiSpeechToTextForConditionalGeneration, KyutaiSpeechToTextProcessor
 
     identifiant = "kyutai/stt-1b-en_fr-trfs"
@@ -211,7 +216,7 @@ def moteur_kyutai():
         # nommé : le premier argument positionnel du processeur est une image.
         entrees = processeur(audio=reechantillonner(audio, FREQUENCE, 24000), sampling_rate=24000)
         entrees.to(modele.device)
-        jetons = modele.generate(**entrees)
+        jetons = modele.generate(**entrees, disable_compile=True)
         return processeur.batch_decode(jetons, skip_special_tokens=True)[0]
 
     return transcrire
