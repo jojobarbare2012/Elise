@@ -95,10 +95,11 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   `phase0/test_modeles.py` équivalent au passage 5 (0,0047 $ pour 16
   scénarios, cache relu) ; essai réel : Haiku, Sonnet sur demande (cache relu
   dès le 2e message, premier texte 0,7 s), secours hors ligne annoncé.
-- Étape **1.2 (voix)** : écrite (Pocket TTS en flux, normalisation du texte,
-  lecture coupable par bouton et Échap). Reste à valider au casque sur le PC :
-  `python -m services.voix --essai` (premier son, coupure) et une conversation
-  en mode vocal.
+- Étape 1.2 (voix) : **validée le 2026-12-03** au casque. Premier son 0,10 s
+  (médiane), coupure 119 ms dont 100 ms de latence de la carte son (piste :
+  WASAPI). Bonne voix, nombres bien lus, coupure par bouton et Échap.
+- Prochaine étape : **1.3 (écoute)** : reconnaissance en flux (Parakeet),
+  fin de phrase rapide.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -205,6 +206,10 @@ Repères techniques utiles :
   l'étape 1.0) ; CSP Tauri désactivée.
 - L'adresse du serveur est écrite en dur dans `interfaces/static/loading.html`
   (à garder identique à `config.py`).
+- Le lanceur réutilise un serveur déjà actif sur le port 8000 : après une mise
+  à jour, un ancien serveur resté ouvert continue de tourner avec l'ancien code.
+- Dépendances indirectes non figées dans `requirements.txt` (PyAV 19 a cassé
+  Whisper le 2026-12-03) : à figer depuis un `pip freeze` du PC.
 
 ## Environnement
 
