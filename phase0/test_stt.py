@@ -207,8 +207,9 @@ def moteur_kyutai():
     modele = KyutaiSpeechToTextForConditionalGeneration.from_pretrained(identifiant, device_map="auto")
 
     def transcrire(audio):
-        # Le modèle attend de l'audio à 24 kHz.
-        entrees = processeur(reechantillonner(audio, FREQUENCE, 24000))
+        # Le modèle attend de l'audio à 24 kHz. Avec transformers 5, l'audio doit être
+        # nommé : le premier argument positionnel du processeur est une image.
+        entrees = processeur(audio=reechantillonner(audio, FREQUENCE, 24000), sampling_rate=24000)
         entrees.to(modele.device)
         jetons = modele.generate(**entrees)
         return processeur.batch_decode(jetons, skip_special_tokens=True)[0]
