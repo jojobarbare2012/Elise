@@ -78,6 +78,8 @@ class STT:
         """modele et vad : remplacés par des faux dans les tests."""
         debut = time.perf_counter()
 
+        prechauffer = modele is None
+
         if modele is None:
             import onnx_asr
 
@@ -96,6 +98,11 @@ class STT:
 
         # Mesures de la dernière phrase (secondes), pour l'essai.
         self.derniere_mesure = None
+
+        if prechauffer:
+            # La première transcription est plus lente (0,73 s contre 0,16 s
+            # mesuré) : on la fait au démarrage, sur une seconde de silence.
+            self.transcrire(np.zeros(self.frequence, dtype=np.float32))
 
         print(f"[STT] Écoute prête en {time.perf_counter() - debut:.1f} s.", flush=True)
 
@@ -121,7 +128,7 @@ class STT:
             file_audio.put(indata.copy())
 
         audio_enregistre = []
-        pre_buffer = deque(maxlen=5)
+        pre_buffer = deque(maxlen=max(5, round(config.PRE_ENREGISTREMENT_S / self.duree_bloc)))
         partiel = TextePartiel(self, sur_texte_partiel) if sur_texte_partiel else None
 
         a_commence = False

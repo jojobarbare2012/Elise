@@ -115,6 +115,10 @@ MODELE_EMBEDDING = "bge-m3"
 # mots en phase 0, contre 24 % pour le Whisper de la V0, et aucune VRAM.
 MODELE_STT = "nemo-parakeet-tdt-0.6b-v3"
 
+# Audio gardé avant le début de parole détecté : le début du premier mot est
+# souvent faible (« C'est… » perdu avec 0,16 s, essai du 2026-12-03).
+PRE_ENREGISTREMENT_S = 0.5
+
 # Silence qui marque la fin d'une phrase (1,3 s dans la V0).
 FIN_DE_PHRASE_S = 0.5
 # Attente en plus si la phrase semble inachevée (« et… », « parce que… »).

@@ -13,6 +13,7 @@ Les enregistrements restent sur le PC : rien n'est envoyé ni écrit.
 """
 
 import argparse
+import re
 import statistics
 import threading
 import time
@@ -106,6 +107,12 @@ def essai_enregistrements(moteur, dossier):
             "brut": mesure.get("texte_brut", ""),
             "erreur": taux_erreur_mots(phrase["texte"], texte),
             "erreur_brute": taux_erreur_mots(phrase["texte"], mesure.get("texte_brut", "")),
+            # Comme en phase 0 : « s'il te plaît », ajouté en parlant, n'est pas
+            # une erreur du moteur.
+            "erreur_comparable": taux_erreur_mots(
+                phrase["texte"],
+                re.sub(r"s'il te pla[iî]t", "", texte, flags=re.IGNORECASE),
+            ),
             "apres_parole": mesure.get("apres_parole"),
             "transcription": mesure.get("transcription"),
         })
@@ -136,6 +143,10 @@ def essai_enregistrements(moteur, dossier):
     print(
         f"\nErreur sur les mots : {moyenne('erreur'):.1f} % après correction "
         f"({moyenne('erreur_brute'):.1f} % avant), phase 0 : 20,5 % brut"
+    )
+    print(
+        f"Sans « s'il te plaît » (comparable à la phase 0, 13,1 %) : "
+        f"{moyenne('erreur_comparable'):.1f} %"
     )
     print(
         f"Texte prêt après la fin de la parole : médiane {statistics.median(delais):.2f} s "
