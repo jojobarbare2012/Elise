@@ -1,6 +1,6 @@
 # 08 — Architecture technique
 
-> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D133 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
+> **Statut : v1 validée le 2026-12-01.** Décisions D91 à D99, D120, D128 à D134 issues de la discussion de cadrage, plus les contraintes des chapitres précédents.
 > Les passages marqués *(validé, D127)* sont des propositions de Claude validées par l'utilisateur. Aucune technologie n'est choisie définitivement : les choix se font après l'audit de la V0 et des tests d'écoute et de qualité.
 
 ## 1. Principes
@@ -36,6 +36,8 @@ Coûts mesurés en phase 0 : environ 0,0003 $ par échange avec Haiku (cache com
 
 ## 4. Voix
 
+- **Choix après le test de la phase 0 : Parakeet TDT 0.6B v3** (NVIDIA, via onnx-asr) **sur le processeur** : 13 % d'erreur sur les mots avec mon micro (contre 24 % pour le Whisper de la V0), 0,3 s après la fin de la phrase, aucune VRAM. Alternative : Whisper large-v3-turbo sur la carte graphique (18 %, 0,19 s, 2,3 Go). Kyutai STT non concluant sous Windows. *(D134)*
+- **Couche de correction après la transcription** : commandes courtes reconnues par ressemblance (« mode muet » était raté par tous les moteurs), vocabulaire de Jonathan corrigé par une liste (« VS Code », « ohms », « lance-toile »). *(D134)*
 - **Reconnaissance vocale :** locale, en continu, robuste à ma façon de parler. Les modèles de type Whisper ne sont pas conçus pour le flux continu : il faut ajouter un découpage, ou choisir un moteur adapté. *(D29, D91)*
 - **Écoute permanente :** un détecteur de parole local ne déclenche la transcription que quand quelqu'un parle. L'écoute permanente en cloud est exclue pour des raisons de coût. *(D14, D91)*
 - **Synthèse vocale :** locale. Candidats à écouter en français : CosyVoice 2 (flux continu natif), F5-TTS (clonage, poids non commerciaux, acceptable pour un projet personnel) et d'autres à identifier. Les voix cloud (ElevenLabs, Cartesia) servent de référence de comparaison. *(D91)*
@@ -95,7 +97,7 @@ Aucune n'est choisie à ce stade. Le dépôt de la V0 semble combiner Python et 
 | Voix : améliorer l'expressivité de Pocket TTS | 10 |
 | Vrai chuchotement de nuit (reporté, D133) | Après la phase 1 |
 | Mesure de la VRAM : tout tient-il ensemble sur le PC ? | 10 |
-| Choix du moteur de reconnaissance vocale en flux continu | 10 |
+| Charge du processeur : reconnaissance vocale et voix ensemble | Phase 1 |
 | Choix du modèle local de secours | 10 |
 | Mode léger : liste d'applications ou détection de l'usage de la carte graphique ? | 10 |
 | Protocole et matériel de domotique (lumière, hi-fi) | 06 |
