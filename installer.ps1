@@ -53,11 +53,11 @@ $Python = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 Executer "mise à jour de pip"
 
 Etape "PyTorch (CUDA 12.8)"
-& $Python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+& $Python -m pip install "torch==2.11.0" --index-url https://download.pytorch.org/whl/cu128
 Executer "installation de torch"
 
-Etape "Dépendances Python (requirements.txt)"
-& $Python -m pip install -r requirements.txt
+Etape "Dépendances Python (requirements.txt, versions de constraints.txt)"
+& $Python -m pip install -r requirements.txt -c constraints.txt
 Executer "installation de requirements.txt"
 
 Etape "Connexion Hugging Face (voix clonée de Pocket TTS)"

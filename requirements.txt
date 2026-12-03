@@ -1,5 +1,7 @@
 # Dépendances Python d'Élise (environnement unique .venv, Python 3.12).
 # Installation complète : voir docs/installation.md (script installer.ps1).
+# Les versions exactes de toutes les bibliothèques, y compris indirectes,
+# sont dans constraints.txt.
 #
 # torch n'est pas listé ici : il s'installe à part, depuis l'index de PyTorch
 # (version CUDA 12.8, nécessaire pour la RTX 5070 Ti). Depuis PyPI, Windows

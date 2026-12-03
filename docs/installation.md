@@ -26,7 +26,7 @@ Le script :
 
 1. vérifie les prérequis ;
 2. crée l'environnement Python unique `.venv` (s'il n'existe pas) ;
-3. installe PyTorch pour CUDA 12.8 (nécessaire pour la RTX 5070 Ti), puis `requirements.txt` ;
+3. installe PyTorch pour CUDA 12.8 (nécessaire pour la RTX 5070 Ti), puis `requirements.txt`, avec les versions exactes de `constraints.txt` (relevées sur le PC une fois l'étape 1.2 validée) ;
 4. lance `npm install` ;
 5. télécharge les modèles Ollama : `ministral-3:8b` (secours), `qwen3:4b` (mémoire), `bge-m3` (recherche dans la mémoire) ;
 6. vérifie que les modules d'Élise s'importent.

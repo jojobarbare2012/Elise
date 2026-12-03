@@ -208,8 +208,9 @@ Repères techniques utiles :
   (à garder identique à `config.py`).
 - Le lanceur réutilise un serveur déjà actif sur le port 8000 : après une mise
   à jour, un ancien serveur resté ouvert continue de tourner avec l'ancien code.
-- Dépendances indirectes non figées dans `requirements.txt` (PyAV 19 a cassé
-  Whisper le 2026-12-03) : à figer depuis un `pip freeze` du PC.
+- Versions figées dans `constraints.txt` (pip freeze du PC, 2026-12-03) depuis
+  que PyAV 19 a cassé Whisper. Toute nouvelle dépendance doit y être ajoutée
+  avec la version testée.
 
 ## Environnement
 
