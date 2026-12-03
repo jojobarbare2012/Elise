@@ -76,7 +76,8 @@ Aucune ligne de code de la nouvelle architecture avant la fin de cette phase.
 - ~~**Test de Haiku 5.5** sur mes vrais usages~~ : **fait** le 2026-12-01, trois passages, configuration validée (D130). Script : `phase0/test_modeles.py` ; résultats : `phase0/resultats/`.
 - **Test de l'atelier** : cartes et QCM générés avec Haiku et Sonnet sur un vrai chapitre, comparés. *(D120)*
 - **Mesure de la VRAM** : reconnaissance vocale, synthèse vocale, identification et modèle de secours ensemble, avec un **plafond qui laisse de la marge** pour mes propres usages. *(D74, D128)*
-- Choix du moteur de reconnaissance vocale en flux continu et du modèle local de secours.
+- ~~Choix du moteur de reconnaissance vocale~~ : **fait** le 2026-12-03, Parakeet v3 sur le processeur (D134). Script : `phase0/test_stt.py`.
+- Choix du modèle local de secours.
 
 **Validation :** une voix choisie à l'écoute, un modèle de conversation validé, une répartition de la VRAM mesurée, l'audit rédigé.
 
