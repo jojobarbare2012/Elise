@@ -1,6 +1,6 @@
 """
 Lecture vocale des confirmations mémoire. Ni micro, ni haut-parleur, ni
-Whisper : le flux audio et les modèles sont simulés.
+modèle de reconnaissance : le flux audio et les modèles sont simulés.
 
 Depuis la racine du projet, avec .venv :
     python -m unittest tests.test_confirmation_vocale
@@ -94,31 +94,20 @@ class TestEcoute(unittest.TestCase):
     SILENCE = np.zeros((512, 1), dtype=np.float32)
 
     def moteur(self, blocs):
-        moteur = stt.STT.__new__(stt.STT)
-        moteur.frequence = 16000
-        moteur.taille_bloc = 512
-        moteur.duree_bloc = 512 / 16000
+        moteur = stt.STT(
+            modele=types.SimpleNamespace(recognize=lambda audio, sample_rate: "oui"),
+            vad=lambda bloc, frequence: types.SimpleNamespace(
+                item=lambda: float(bloc.abs().max())
+            ),
+        )
         moteur.duree_silence = 0.1
-        moteur.vad_model = lambda bloc, frequence: types.SimpleNamespace(
-            item=lambda: float(bloc.abs().max())
-        )
-        moteur.model = types.SimpleNamespace(
-            transcribe=lambda *arguments, **options: (
-                [types.SimpleNamespace(text="oui")],
-                None
-            )
-        )
 
         def flux(callback, **options):
             return FauxMicro(blocs, callback)
 
-        for cible, nom, valeur in (
-                (stt.sd, "InputStream", flux),
-                (stt, "write", lambda *arguments: None),
-        ):
-            remplacement = mock.patch.object(cible, nom, valeur)
-            remplacement.start()
-            self.addCleanup(remplacement.stop)
+        remplacement = mock.patch.object(stt.sd, "InputStream", flux)
+        remplacement.start()
+        self.addCleanup(remplacement.stop)
 
         return moteur
 

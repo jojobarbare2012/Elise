@@ -20,7 +20,6 @@ from pathlib import Path
 RACINE_PROJET = Path(__file__).resolve().parent
 
 DOSSIER_DATA = RACINE_PROJET / "data"
-DOSSIER_TEMP = DOSSIER_DATA / "temp"
 DOSSIER_LOGS = RACINE_PROJET / "logs"
 DOSSIER_STATIC = RACINE_PROJET / "interfaces" / "static"
 
@@ -106,6 +105,55 @@ TAILLE_CONTEXTE_SECOURS = 8192
 # voient des données sensibles (chapitre 09).
 MODELE_MEMOIRE = "qwen3:4b"
 MODELE_EMBEDDING = "bge-m3"
+
+
+# ------------------------------------------------------------
+# Écoute (étape 1.3, D134)
+# ------------------------------------------------------------
+
+# Parakeet TDT 0.6B v3 (onnx-asr), sur le processeur : 13 % d'erreur sur les
+# mots en phase 0, contre 24 % pour le Whisper de la V0, et aucune VRAM.
+MODELE_STT = "nemo-parakeet-tdt-0.6b-v3"
+
+# Silence qui marque la fin d'une phrase (1,3 s dans la V0).
+FIN_DE_PHRASE_S = 0.5
+# Attente en plus si la phrase semble inachevée (« et… », « parce que… »).
+MARGE_PHRASE_INACHEVEE_S = 0.7
+# Mots qui, en fin de phrase, laissent penser que Jonathan n'a pas fini.
+MOTS_INACHEVES = {
+    "et", "mais", "donc", "ou", "alors", "puis", "parce", "parce que", "que",
+    "qui", "si", "quand", "comme", "euh", "heu", "hum", "de", "du", "des",
+    "le", "la", "les", "un", "une", "à", "au", "aux", "pour", "sur", "dans",
+    "avec", "en", "est-ce que",
+}
+# Une phrase plus longue est coupée (micro resté ouvert sur du bruit).
+DUREE_MAX_PHRASE_S = 30
+# Texte partiel envoyé à l'interface pendant que Jonathan parle.
+INTERVALLE_TEXTE_PARTIEL_S = 1.0
+
+# Commandes courtes reconnues par ressemblance (phrase de 4 mots au plus,
+# « Élise, » non compté). 0,75 : « mode nuit » et « top » passent, mais pas
+# « menu » ni « bonne nuit », trop éloignés pour ne pas risquer de faux
+# déclenchements (mesuré sur les erreurs de la phase 0).
+COMMANDES_COURTES = ("mode muet", "stop", "merci, c'est bon")
+MOTS_MAX_COMMANDE = 4
+SEUIL_COMMANDE = 0.75
+
+# Vocabulaire de Jonathan : (expression régulière, remplacement), sans
+# distinction de majuscules. Erreurs relevées en phase 0 ; à compléter.
+_NOMBRE_EN_LETTRES = (
+    r"(?:\d+|(?:[a-zéè]+-)*(?:un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|"
+    r"onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|"
+    r"cinquante|soixante|cents?|mille))"
+)
+CORRECTIONS_VOCABULAIRE = [
+    (r"\bv\.?\s?[sz]\.?\s?codes?\b", "VS Code"),
+    (r"\bvé\s?esse\s?codes?\b", "VS Code"),
+    (r"\b(" + _NOMBRE_EN_LETTRES + r")\s+hommes?\b", r"\1 ohms"),
+    (r"\bsans série\b", "en série"),
+    (r"\blance[\s-]?toiles?\b", "lance-toile"),
+    (r"^(?:élyse|elyse|eliz|elise)\b", "Élise"),
+]
 
 
 # ------------------------------------------------------------

@@ -1,47 +1,117 @@
-from faster_whisper import WhisperModel
-import sounddevice as sd
-from scipy.io.wavfile import write
-import numpy as np
+"""
+Écoute (étape 1.3) : micro -> détection de parole (Silero, gardée de la V0)
+-> Parakeet TDT 0.6B v3 sur le processeur (D134) -> couche de correction.
+
+- L'audio reste en mémoire : rien n'est écrit sur le disque (D100).
+- Fin de phrase après config.FIN_DE_PHRASE_S de silence (1,3 s dans la V0),
+  avec une marge si la phrase semble inachevée (« et… », « parce que… »).
+- Pendant que Jonathan parle, un texte partiel est transcrit à intervalles
+  réguliers, dans un fil à part, pour l'interface.
+"""
+
+import queue
+import time
 from collections import deque
-from silero_vad import load_silero_vad
+from threading import Lock, Thread
+
+import numpy as np
+import sounddevice as sd
 import torch
-import gc
-from threading import Lock
+from silero_vad import load_silero_vad
 
 import config
 from core.journal import apercu
+from services.correction_stt import corriger, semble_inachevee
 
 
-# Contraire à la règle « audio jamais écrit sur le disque » (D100) :
-# disparaît avec la reconnaissance en flux (étape 1.3).
-CHEMIN_CAPTURE = config.DOSSIER_TEMP / "micro_capture.wav"
+SEUIL_VOIX = 0.5
 
 _stt = None
 _stt_lock = Lock()
 
 
-class STT:
-    def __init__(self):
-        self.model = WhisperModel(
-            "medium",
-            device="cuda",
-            compute_type="int8_float16"
-        )
+class TextePartiel:
+    """Transcriptions provisoires, dans un fil à part, sans ralentir l'écoute."""
 
-        self.vad_model = load_silero_vad(onnx=True)
+    def __init__(self, moteur, callback):
+        self.moteur = moteur
+        self.callback = callback
+        self._verrou = Lock()
+        self._actif = True
+        self._occupe = False
+        self._derniere_duree = 0.0
+
+    def proposer(self, blocs):
+        duree = len(blocs) * self.moteur.duree_bloc
+
+        if self._occupe or duree - self._derniere_duree < self.moteur.intervalle_partiel:
+            return
+
+        self._derniere_duree = duree
+        self._occupe = True
+        audio = np.concatenate(blocs, axis=0).reshape(-1)
+
+        Thread(target=self._transcrire, args=(audio,), daemon=True).start()
+
+    def _transcrire(self, audio):
+        try:
+            texte = self.moteur.transcrire(audio)
+
+            with self._verrou:
+                # Jamais de texte partiel après le texte final.
+                if self._actif and texte:
+                    self.callback(texte)
+
+        except Exception as erreur:
+            print("[STT] Erreur du texte partiel :", repr(erreur), flush=True)
+
+        finally:
+            self._occupe = False
+
+    def terminer(self):
+        with self._verrou:
+            self._actif = False
+
+
+class STT:
+    def __init__(self, modele=None, vad=None):
+        """modele et vad : remplacés par des faux dans les tests."""
+        debut = time.perf_counter()
+
+        if modele is None:
+            import onnx_asr
+
+            modele = onnx_asr.load_model(config.MODELE_STT)
+
+        self.modele = modele
+        self.vad_model = vad or load_silero_vad(onnx=True)
 
         self.frequence = 16000
-        self.duree_silence = 1.3
         self.taille_bloc = 512
         self.duree_bloc = self.taille_bloc / self.frequence
+        self.duree_silence = config.FIN_DE_PHRASE_S
+        self.marge_inachevee = config.MARGE_PHRASE_INACHEVEE_S
+        self.intervalle_partiel = config.INTERVALLE_TEXTE_PARTIEL_S
+        self.duree_max = config.DUREE_MAX_PHRASE_S
 
-    def ecouter(self, stop_event=None, interruption=None):
+        # Mesures de la dernière phrase (secondes), pour l'essai.
+        self.derniere_mesure = None
+
+        print(f"[STT] Écoute prête en {time.perf_counter() - debut:.1f} s.", flush=True)
+
+    def transcrire(self, audio):
+        """Tableau float32 mono à 16 kHz -> texte brut."""
+        return (self.modele.recognize(audio, sample_rate=self.frequence) or "").strip()
+
+    def ecouter(self, stop_event=None, interruption=None, sur_texte_partiel=None):
         """
+        Attend une phrase de Jonathan et la renvoie, transcrite et corrigée.
+
+        stop_event : écoute annulée (retour None) dès qu'il n'est plus levé.
         interruption : Event qui fait rendre la main (retour None) tant
         que Jonathan n'a pas commencé à parler. S'il parle, on le laisse finir.
+        sur_texte_partiel(texte) : texte provisoire pendant qu'il parle.
         """
-        import queue
-
         file_audio = queue.Queue()
 
         def callback(indata, frames, time_info, status):
@@ -52,131 +122,134 @@ class STT:
 
         audio_enregistre = []
         pre_buffer = deque(maxlen=5)
+        partiel = TextePartiel(self, sur_texte_partiel) if sur_texte_partiel else None
 
         a_commence = False
         silence = 0.0
         blocs_voix = 0
+        attente = self.duree_silence
+        texte_provisoire = None
+        duree_transcription = 0.0
+        instant_derniere_voix = None
 
         print("[STT] Ouverture micro...", flush=True)
 
-        with sd.InputStream(
-                samplerate=self.frequence,
-                channels=1,
-                dtype="float32",
-                blocksize=self.taille_bloc,
-                callback=callback,
-        ):
-            print("[STT] Micro ouvert.", flush=True)
+        try:
+            with sd.InputStream(
+                    samplerate=self.frequence,
+                    channels=1,
+                    dtype="float32",
+                    blocksize=self.taille_bloc,
+                    callback=callback,
+            ):
+                print("[STT] Micro ouvert.", flush=True)
 
-            while True:
-                if stop_event is not None and not stop_event.is_set():
-                    print("[STT] Écoute annulée.", flush=True)
-                    return None
+                while True:
+                    if stop_event is not None and not stop_event.is_set():
+                        print("[STT] Écoute annulée.", flush=True)
+                        return None
 
-                if (
-                        interruption is not None
-                        and interruption.is_set()
-                        and not a_commence
-                ):
-                    print("[STT] Écoute interrompue.", flush=True)
-                    return None
+                    if (
+                            interruption is not None
+                            and interruption.is_set()
+                            and not a_commence
+                    ):
+                        print("[STT] Écoute interrompue.", flush=True)
+                        return None
 
-                try:
-                    bloc = file_audio.get(timeout=0.1)
+                    try:
+                        bloc = file_audio.get(timeout=0.1)
 
-                except queue.Empty:
-                    continue
+                    except queue.Empty:
+                        continue
 
-                bloc_tensor = torch.from_numpy(
-                    bloc.squeeze()
-                )
+                    probabilite_voix = self.vad_model(
+                        torch.from_numpy(bloc.squeeze()),
+                        self.frequence
+                    ).item()
 
-                probabilite_voix = self.vad_model(
-                    bloc_tensor,
-                    self.frequence
-                ).item()
+                    if probabilite_voix > 0.15:
+                        print(f"[VAD] {probabilite_voix:.3f}", flush=True)
 
-                if probabilite_voix > 0.15:
-                    print(
-                        f"[VAD] {probabilite_voix:.3f}",
-                        flush=True
-                    )
+                    if not a_commence:
+                        pre_buffer.append(bloc)
+                        blocs_voix = blocs_voix + 1 if probabilite_voix > SEUIL_VOIX else 0
 
-                if not a_commence:
-                    pre_buffer.append(bloc)
+                        if blocs_voix >= 3:
+                            print("[STT] Début de parole détecté.", flush=True)
+                            a_commence = True
+                            audio_enregistre.extend(pre_buffer)
+                            instant_derniere_voix = time.perf_counter()
 
-                    if probabilite_voix > 0.5:
-                        blocs_voix += 1
-                    else:
-                        blocs_voix = 0
+                        continue
 
-                    if blocs_voix >= 3:
-                        print(
-                            "[STT] Début de parole détecté.",
-                            flush=True
-                        )
-
-                        a_commence = True
-                        audio_enregistre.extend(pre_buffer)
-                        silence = 0.0
-
-                else:
                     audio_enregistre.append(bloc)
 
-                    if probabilite_voix > 0.5:
+                    if probabilite_voix > SEUIL_VOIX:
                         silence = 0.0
+                        attente = self.duree_silence
+                        texte_provisoire = None
+                        instant_derniere_voix = time.perf_counter()
+
+                        if partiel is not None:
+                            partiel.proposer(audio_enregistre)
+
                     else:
                         silence += self.duree_bloc
 
-                    if silence >= self.duree_silence:
-                        print(
-                            "[STT] Fin de parole détectée.",
-                            flush=True
-                        )
+                    if len(audio_enregistre) * self.duree_bloc >= self.duree_max:
+                        print("[STT] Phrase trop longue, coupée.", flush=True)
                         break
+
+                    if silence < attente:
+                        continue
+
+                    if texte_provisoire is None:
+                        debut_transcription = time.perf_counter()
+                        texte_provisoire = self.transcrire(
+                            np.concatenate(audio_enregistre, axis=0).reshape(-1)
+                        )
+                        duree_transcription = time.perf_counter() - debut_transcription
+
+                        if attente == self.duree_silence and semble_inachevee(texte_provisoire):
+                            print("[STT] Phrase qui semble inachevée, j'attends encore.", flush=True)
+                            attente = self.duree_silence + self.marge_inachevee
+                            continue
+
+                    print("[STT] Fin de parole détectée.", flush=True)
+                    break
+
+        finally:
+            if partiel is not None:
+                partiel.terminer()
 
         if not audio_enregistre:
             return None
 
-        audio = np.concatenate(
-            audio_enregistre,
-            axis=0
-        )
-
-        write(
-            str(CHEMIN_CAPTURE),
-            self.frequence,
-            audio
-        )
-
-        print("[STT] Transcription Whisper...", flush=True)
-
-        segments, _ = self.model.transcribe(
-            str(CHEMIN_CAPTURE),
-            language="fr",
-            beam_size=5,
-            vad_filter=True,
-            condition_on_previous_text=False,
-            hotwords=(
-                "Élise Jonathan tâches priorité statut "
-                "applications VS Code biochimie"
+        if texte_provisoire is None:
+            debut_transcription = time.perf_counter()
+            texte_provisoire = self.transcrire(
+                np.concatenate(audio_enregistre, axis=0).reshape(-1)
             )
-        )
+            duree_transcription = time.perf_counter() - debut_transcription
 
-        texte = ""
+        texte = corriger(texte_provisoire)
+        apres_parole = time.perf_counter() - instant_derniere_voix
 
-        for segment in segments:
-            texte += segment.text + " "
-
-        texte = texte.strip()
+        self.derniere_mesure = {
+            "apres_parole": apres_parole,
+            "transcription": duree_transcription,
+            "texte_brut": texte_provisoire,
+        }
 
         print(
-            "[STT] Transcription :",
-            apercu(texte),
+            f"[PERF] Texte prêt {apres_parole:.2f} s après la fin de la parole "
+            f"(transcription {duree_transcription:.2f} s)",
             flush=True
         )
+        print("[STT] Transcription :", apercu(texte), flush=True)
 
-        return texte
+        return texte or None
 
 
 def est_actif():
@@ -195,52 +268,11 @@ def demarrer():
             return True
 
         try:
-            print("[STT] Chargement Whisper...", flush=True)
-
+            print("[STT] Chargement de Parakeet...", flush=True)
             _stt = STT()
-
-            print("[STT] Whisper chargé.", flush=True)
-
             return True
 
         except Exception as erreur:
             _stt = None
-
-            print(
-                "[STT] Erreur chargement :",
-                repr(erreur),
-                flush=True
-            )
-
-            return False
-
-
-def arreter():
-    global _stt
-
-    with _stt_lock:
-        if _stt is None:
-            return True
-
-        try:
-            modele = getattr(_stt, "model", None)
-
-            _stt = None
-
-            if modele is not None:
-                del modele
-
-            gc.collect()
-
-            print("[STT] Whisper déchargé.", flush=True)
-
-            return True
-
-        except Exception as erreur:
-            print(
-                "[STT] Erreur arrêt :",
-                repr(erreur),
-                flush=True
-            )
-
+            print("[STT] Erreur chargement :", repr(erreur), flush=True)
             return False
