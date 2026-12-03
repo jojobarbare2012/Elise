@@ -14,6 +14,7 @@ Lancement, depuis la racine du projet :
     python -m phase0.test_modeles --passage 3     # passage 3 : Sonnet sans réflexion (cache, exemples)
     python -m phase0.test_modeles --passage 4     # passage 4 : modèles locaux de secours, via Ollama (gratuit)
     python -m phase0.test_modeles --passage 5     # passage 5 : Haiku avec le prompt de la phase 1 (docs/phase1/prompt_elise.md)
+    python -m phase0.test_modeles --passage 6     # passage 6 : les mêmes scénarios à travers la couche de l'étape 1.1 (services/modele)
 
     python -m phase0.test_modeles --simulation   # vérifie la mécanique sans appeler l'API
 
@@ -96,6 +97,15 @@ PASSAGES[5] = [
         "modele": "claude-haiku-5-5", "effort": "low",
         "cache": True, "prompt_phase1": True,
     },
+]
+
+# Passage 6 (validation de l'étape 1.1) : la couche d'abstraction d'Élise
+# (services/modele), avec son prompt, son cache et son compteur, et les
+# outils simulés de ce script. La clé est lue comme par Élise (.env ou
+# ANTHROPIC_API_KEY) ; sans clé, la couche passe au secours local et le
+# rapport l'indique.
+PASSAGES[6] = [
+    {"nom": "Couche 1.1 (Haiku)", "modele": "claude-haiku-5-5", "fournisseur": "couche"},
 ]
 
 FICHIER_PROMPT_PHASE1 = Path("docs/phase1/prompt_elise.md")
@@ -692,6 +702,69 @@ def jouer_scenario(client, configuration, scenario):
     }
 
 
+def jouer_scenario_couche(configuration, scenario):
+    """Même déroulé, à travers services.modele.CoucheModele (étape 1.1)."""
+    import tempfile
+
+    from services.modele import CoucheModele
+    from services.modele.budget import CompteurDepenses
+
+    outils = [
+        {"nom": outil["name"], "description": outil["description"], "parametres": outil["input_schema"]}
+        for outil in OUTILS
+    ]
+    outils_appeles = []
+
+    def executer(nom, arguments):
+        outils_appeles.append(f"{nom}({json.dumps(arguments, ensure_ascii=False)})")
+        return executer_outil(nom, arguments)[0]
+
+    moment = datetime.combine(DATE_FICTIVE, datetime.min.time()).replace(hour=18, minute=30)
+    historique = []
+    reponses = []
+    premier_texte = None
+    cout = 0.0
+    cache_lu = 0
+    modele_servi = configuration["modele"]
+    debut = time.perf_counter()
+
+    def sur_texte(morceau):
+        nonlocal premier_texte
+        if premier_texte is None:
+            premier_texte = time.perf_counter() - debut
+
+    with tempfile.TemporaryDirectory() as dossier:
+        # Compteur à part : ce test ne compte pas dans le budget d'Élise.
+        couche_modele = CoucheModele(
+            outils,
+            executer,
+            compteur=CompteurDepenses(Path(dossier) / "depenses.json"),
+            horloge=lambda: moment,
+        )
+
+        for message_jonathan in scenario["messages"]:
+            reponse = couche_modele.repondre(historique, message_jonathan, sur_texte=sur_texte)
+            historique.extend(reponse.nouveaux_messages)
+            reponses.append(reponse.texte or "*(aucun texte)*")
+            cout += reponse.cout_dollars
+            cache_lu += reponse.cache_lu
+            modele_servi = reponse.modele or modele_servi
+
+            if reponse.secours:
+                reponses[-1] = f"*(secours : {reponse.secours})* " + reponses[-1]
+
+    return {
+        "reponses": reponses,
+        "outils": outils_appeles,
+        "premier_texte": premier_texte,
+        "duree": time.perf_counter() - debut,
+        "cout": cout,
+        "cache_lu": cache_lu,
+        "modele_servi": modele_servi,
+        "refus": False,
+    }
+
+
 def jouer_scenario_simule(configuration, scenario):
     return {
         "reponses": [f"(simulation) réponse à « {message} »" for message in scenario["messages"]],
@@ -823,6 +896,8 @@ def main():
             try:
                 if configuration.get("fournisseur") == "ollama":
                     resultats[index][configuration["nom"]] = jouer_scenario_ollama(configuration, scenario)
+                elif configuration.get("fournisseur") == "couche":
+                    resultats[index][configuration["nom"]] = jouer_scenario_couche(configuration, scenario)
                 else:
                     resultats[index][configuration["nom"]] = jouer_scenario(client, configuration, scenario)
             except Exception as erreur:
