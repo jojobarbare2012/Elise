@@ -111,8 +111,10 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
     connexion à l'API et chargement de bge-m3 au premier message. Pistes :
     préchauffage au démarrage (requête `max_tokens: 0`, bge-m3 chargé) ;
     mesurer d'abord quelle part domine.
-- Prochaine étape : **1.4 (conversation)** : écoute permanente, réveil par
-  « Élise », fenêtre de conversation, interruption à la voix.
+- Étape **1.4 (conversation)** : écrite (écoute permanente dès le lancement,
+  bouton de pause, réveil par « Élise », fenêtre de 30 s, « merci, c'est bon »,
+  interruption à 300 ms de parole). Reste à valider au casque : conversation
+  de cinq minutes sans bouton, interruption mesurée (`[PERF] Interruption`).
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -146,9 +148,14 @@ Tauri (src-tauri/src/lib.rs)
           ├─ services.tts          GestionnaireTTS : phrases → normalisation →
           │                        Pocket TTS en flux (services.voix) → lecture par
           │                        blocs de 20 ms ; interrompre() coupe tout
-          ├─ worker_vocal (thread) micro → STT → Elise → TTS (chacun son tour)
-          └─ WebSocket /ws         transcription, reponse, memory_confirmation,
-                                   calendrier_modifie, budget
+          ├─ services.ecoute       micro ouvert en permanence (fil à part) :
+          │                        début de parole, parole soutenue, partiel, phrase
+          ├─ core.dialogue         réveil « Élise », fenêtre de conversation (30 s),
+          │                        interruption (voix coupée + réponse annulée),
+          │                        réponses dans un fil à part, questions mémoire
+          └─ WebSocket /ws         transcription(_partielle, _ignoree), reponse,
+                                   memory_confirmation, calendrier_modifie, budget,
+                                   conversation, interruption
 ```
 
 Repères techniques utiles :
@@ -203,9 +210,10 @@ Repères techniques utiles :
 ## Zones fragiles connues
 
 - Une seule instance `Elise`, une seule réponse à la fois (`verrou_reponse`).
-- `EtatElise` modifié par plusieurs threads.
-- Le micro ne réécoute qu'après la fin de la lecture : aucune interruption
-  possible.
+- Pas de suppression d'écho : la conversation se fait **au casque**. Avec des
+  haut-parleurs, Élise s'entend et se coupe elle-même.
+- Une réponse coupée n'est pas comptée dans le budget (l'API ne renvoie pas
+  les tokens d'un flux interrompu) : légère sous-estimation.
 - Journaux : le cœur, le serveur et la reconnaissance vocale n'affichent plus le
   contenu des échanges (`config.JOURNAUX_DETAILLES`), mais `core/memoire.py`
   affiche encore les souvenirs analysés (à traiter en phase 2).

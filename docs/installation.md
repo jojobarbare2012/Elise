@@ -1,6 +1,6 @@
 # Installation d'Élise (Windows 11)
 
-Phase 1, étapes 1.0 à 1.3. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
+Phase 1, étapes 1.0 à 1.4. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
 
 ## 1. Prérequis
 
@@ -83,6 +83,16 @@ Essai en direct au micro (Ctrl+C pour arrêter) :
 
 Les erreurs de vocabulaire connues se corrigent dans `config.py` (`CORRECTIONS_VOCABULAIRE`).
 
+## 2 quinquies. Conversation (au casque)
+
+- L'écoute démarre avec Élise. Le bouton « Mettre l'écoute en pause » ferme le micro.
+- Hors conversation, commence ta phrase par « Élise » (ou « Dis Élise »). Les autres phrases sont ignorées et jetées tout de suite.
+- Après sa réponse, la conversation reste ouverte : plus besoin de dire « Élise ». Elle se ferme après 30 s de silence ou quand tu dis « merci, c'est bon ». L'état affiche « En conversation ».
+- Parle pendant qu'elle parle ou réfléchit : elle se tait et répond à ta nouvelle phrase.
+- **Casque obligatoire** : sans suppression d'écho, des haut-parleurs lui feraient entendre sa propre voix.
+
+Réglages dans `config.py` : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATION_S`, `SEUIL_INTERRUPTION_S`, `MOTS_REVEIL`.
+
 ## 3. Lancement
 
 ```powershell
@@ -131,7 +141,7 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 
 - **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
 
-## 8. Vérifier une installation neuve (validation des étapes 1.0 à 1.3)
+## 8. Vérifier une installation neuve (validation des étapes 1.0 à 1.4)
 
 1. Cloner le dépôt dans un nouveau dossier.
 2. Lancer `installer.ps1`.
