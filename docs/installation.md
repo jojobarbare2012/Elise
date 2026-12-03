@@ -1,6 +1,6 @@
 # Installation d'Élise (Windows 11)
 
-Phase 1, étape 1.0. Tout tourne sur le PC : plus besoin de WSL ni de Fish Speech.
+Phase 1, étapes 1.0 et 1.1. Tout tourne sur le PC, sauf le modèle de conversation (API Claude). Plus besoin de WSL ni de Fish Speech.
 
 ## 1. Prérequis
 
@@ -11,7 +11,7 @@ Phase 1, étape 1.0. Tout tourne sur le PC : plus besoin de WSL ni de Fish Speec
 | **Python 3.12** (python.org, avec le lanceur `py`) | Serveur, voix, mémoire | `py -3.12 --version` |
 | **Node.js** (version LTS) | Interface Tauri (`npx tauri dev`) | `npm --version` |
 | **Rust** (rustup) et les outils de compilation C++ de Visual Studio | Compilation de la coque Tauri | `cargo --version` |
-| **Ollama** | Modèle de conversation de la V0 (jusqu'à l'étape 1.1) et mémoire | `ollama --version` |
+| **Ollama** | Mémoire (extraction, recherche) et modèle de secours | `ollama --version` |
 | Pilote NVIDIA à jour | Whisper sur la carte graphique (jusqu'à l'étape 1.3) | `nvidia-smi` |
 
 ## 2. Installation
@@ -28,8 +28,20 @@ Le script :
 2. crée l'environnement Python unique `.venv` (s'il n'existe pas) ;
 3. installe PyTorch pour CUDA 12.8 (nécessaire pour la RTX 5070 Ti), puis `requirements.txt` ;
 4. lance `npm install` ;
-5. télécharge les modèles Ollama : `qwen3:14b` (conversation), `qwen3:4b` (mémoire), `bge-m3` (recherche dans la mémoire) ;
+5. télécharge les modèles Ollama : `ministral-3:8b` (secours), `qwen3:4b` (mémoire), `bge-m3` (recherche dans la mémoire) ;
 6. vérifie que les modules d'Élise s'importent.
+
+`qwen3:14b` ne sert plus depuis l'étape 1.1 : `ollama rm qwen3:14b` libère environ 9 Go de disque.
+
+## 2 bis. Clé de l'API Claude
+
+À la racine du projet, crée le fichier `.env` (il n'est jamais envoyé sur GitHub) avec ta clé, la même que celle de l'atelier :
+
+```text
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Sans clé, ou sans Internet, Élise le dit et répond avec le modèle local de secours, plus limité.
 
 Il peut être relancé sans risque et ne touche jamais au dossier `data/`.
 
@@ -49,7 +61,13 @@ Le serveur n'écoute que sur la machine locale (`127.0.0.1`) : il n'est pas joig
 
 ## 4. Configuration
 
-Les chemins, le port et les noms des modèles sont dans `config.py`. Aucun secret n'y est écrit. Les clés (API Claude à l'étape 1.1) iront dans le fichier `.env`, qui n'est pas suivi par Git.
+Tout est dans `config.py` ; aucun secret n'y est écrit :
+
+- chemins, hôte et port du serveur ;
+- modèles : Haiku pour la conversation, Sonnet quand ta phrase contient « réfléchis bien », « prends le temps » ou « utilise Sonnet » (`DECLENCHEURS_COMPLEXE`), `ministral-3:8b` en secours ;
+- budget : plafond de 20 € par mois, alerte à 80 %, prix des modèles. La dépense estimée est dans `data/depenses.json` et s'affiche dans l'interface ; la facture réelle reste sur la console Anthropic ;
+- historique : au-delà de 20 messages, les plus anciens sont retirés pour n'en garder que 12 (la mémoire à long terme n'est pas concernée) ;
+- journaux : `JOURNAUX_DETAILLES = False` cache le contenu des échanges. Le passer à `True` seulement pour diagnostiquer un bug.
 
 ## 5. Services optionnels
 
@@ -63,6 +81,7 @@ Les chemins, le port et les noms des modèles sont dans `config.py`. Aucun secre
 
 - **Un seul environnement Python** (`.venv`). L'ancien `.venv_tts` ne sert plus et peut être supprimé.
 - **WSL et Fish Speech ne sont plus utilisés.** Le service `fish-elise` peut rester installé dans WSL : Élise ne le démarre plus.
+- **Conversation par l'API Claude** (étape 1.1) au lieu de Qwen 3 14B : la carte graphique est libérée. Le modèle de secours n'est chargé que s'il sert.
 - **Pas de voix jusqu'à l'étape 1.2.** Élise écoute toujours (bouton micro) mais répond à l'écran seulement. Pocket TTS arrive à l'étape 1.2 et demandera un compte Hugging Face ayant accepté les conditions du modèle (voir `phase0/voix/GUIDE.md`).
 
 ## 7. En cas de problème
@@ -73,13 +92,22 @@ Les chemins, le port et les noms des modèles sont dans `config.py`. Aucun secre
   .venv\Scripts\python.exe -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
   ```
 
+- **« Je n'arrive pas à joindre mon modèle principal ».** Vérifier le fichier `.env` et la connexion Internet. Le journal `logs/web.log` indique la cause (ligne `[MODELE] ... indisponible : ...`).
+
 - **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
 
-## 8. Vérifier une installation neuve (validation de l'étape 1.0)
+## 8. Vérifier une installation neuve (validation des étapes 1.0 et 1.1)
 
 1. Cloner le dépôt dans un nouveau dossier.
 2. Lancer `installer.ps1`.
 3. Lancer `npx tauri dev`.
-4. L'écran de démarrage passe Ollama, Qwen et le serveur à READY, puis l'interface s'ouvre et répond à un message écrit.
+4. L'écran de démarrage passe Ollama et le serveur à READY, puis l'interface s'ouvre et répond à un message écrit. Le budget du mois s'affiche dans le panneau « Services ».
+5. Pour l'étape 1.1, rejouer les scénarios de la phase 0 à travers la nouvelle couche (quelques centimes) :
+
+   ```powershell
+   .venv\Scripts\python.exe -m phase0.test_modeles --passage 6
+   ```
+
+   Le rapport est écrit dans `phase0/resultats/`.
 
 Les données personnelles (`data/memoire.db`, `data/calendrier.db`…) ne sont pas dans le dépôt : un clone neuf démarre avec une mémoire vide.

@@ -10,7 +10,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-$ModelesOllama = @("qwen3:14b", "qwen3:4b", "bge-m3")
+# Mémoire (qwen3:4b, bge-m3) et secours (ministral-3:8b).
+$ModelesOllama = @("ministral-3:8b", "qwen3:4b", "bge-m3")
 
 function Etape($texte) {
     Write-Host ""
@@ -75,8 +76,14 @@ foreach ($modele in $ModelesOllama) {
 }
 
 Etape "Vérification des imports"
-& $Python -c "import config, core.elise, core.memoire, services.stt, services.tts, modules.taches, modules.calendrier; print('[INSTALL] Imports OK')"
+& $Python -c "import config, core.elise, core.memoire, services.modele, services.stt, services.tts, modules.taches, modules.calendrier; print('[INSTALL] Imports OK')"
 Executer "import des modules d'Élise"
+
+if (-not (Test-Path ".env") -and -not $env:ANTHROPIC_API_KEY) {
+    Write-Host ""
+    Write-Host "[INSTALL] Aucune clé API : crée le fichier .env (voir docs/installation.md)." -ForegroundColor Yellow
+    Write-Host "[INSTALL] Sans clé, Élise répond avec le modèle local de secours." -ForegroundColor Yellow
+}
 
 Write-Host ""
 Write-Host "[INSTALL] Terminé. Lancement : npx tauri dev" -ForegroundColor Green

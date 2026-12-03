@@ -87,10 +87,14 @@ terminal, le niveau s'applique commande par commande.
 ## Phase en cours
 
 **Phase 1 : conversation vocale rapide et fluide**, qu'on peut interrompre.
-Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**. On commence par
-l'**étape 1.0 (socle)** : `requirements.txt`, configuration centrale,
-environnement Windows documenté, serveur limité à la machine locale, Fish et
-WSL retirés de la chaîne vocale.
+Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
+
+- Étape 1.0 (socle) : faite (configuration centrale, `requirements.txt`,
+  installation Windows, serveur local, Fish et WSL retirés). Reste à valider
+  sur le PC : démarrage depuis un clone neuf.
+- Étape **1.1 (modèle)** : couche d'abstraction écrite (`services/modele/`).
+  Reste à valider : passage 6 de `phase0/test_modeles.py` et essai réel sur le
+  PC (délai réseau, coût affiché).
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -112,28 +116,41 @@ boucle vocale, le cœur conversationnel et le calendrier.
 ```
 Tauri (src-tauri/src/lib.rs)
  └─ launcher.py            (venv .venv) — orchestre les services
-     ├─ Ollama             :11434, qwen3:14b            [à remplacer par l'API]
+     ├─ Ollama             :11434, mémoire (qwen3:4b, bge-m3) et secours
+     │                     (ministral-3:8b), chargés à la demande
      └─ uvicorn interfaces.web:app  (même venv) 127.0.0.1:8000
-          ├─ core.elise.Elise      boucle LLM + outils + streaming
+          ├─ core.elise.Elise      mémoire, confirmations, texte pour la voix
+          ├─ services.modele       couche du modèle (étape 1.1) : API Claude
+          │                        (Haiku, Sonnet sur demande), secours Ollama,
+          │                        boucle d'outils, cache, budget, historique
           ├─ services.stt          Whisper medium (CUDA) + Silero VAD
           ├─ services.tts          GestionnaireTTS : file génération → file lecture,
           │                        sans moteur depuis le retrait de Fish (étape 1.0) :
           │                        réponses à l'écran seulement jusqu'à Pocket (1.2)
           ├─ worker_vocal (thread) micro → STT → Elise → TTS (chacun son tour)
           └─ WebSocket /ws         transcription, reponse, memory_confirmation,
-                                   calendrier_modifie
+                                   calendrier_modifie, budget
 ```
 
 Repères techniques utiles :
 
 - **Configuration** : `config.py` (chemins absolus, hôte et port du serveur,
-  modèles). Les modules lisent ces valeurs au lieu de les écrire en dur.
+  modèles, budget, taille de l'historique). Les modules lisent ces valeurs au
+  lieu de les écrire en dur. Clé API dans `.env` (jamais suivi par Git).
 
-- **`Elise.repondre()`** : journal → confirmation mémoire en attente → prompt
-  (`PROMPT_BASE` + `PROMPT_PERSONNALITE` + contexte temporel en système, souvenirs
-  ajoutés au message de Jonathan) → appel streamé avec outils → boucle d'outils
-  (5 tours max) → découpage pour la voix (`FiltreTTSCODE`,
-  `extraire_segments_tts`) → mémorisation en thread.
+- **`Elise.repondre()`** : journal → historique tronqué par paquets →
+  confirmation mémoire en attente → souvenirs ajoutés au message de Jonathan
+  (pour cette requête seulement) → `CoucheModele.repondre()` → découpage pour
+  la voix (`SortieTexte` : `FiltreTTSCODE`, `extraire_segments_tts`) →
+  mémorisation en thread.
+- **Couche du modèle** (`services/modele/`) : seul point d'entrée vers un
+  modèle de conversation. Prompt lu dans `docs/phase1/prompt_elise.md` (mis en
+  cache) ; contexte du moment en message système après l'historique ;
+  historique neutre (`communs.py`) traduit pour chaque fournisseur ; outils
+  décrits depuis la signature et la docstring (`outils.py`) ; dépenses
+  estimées dans `data/depenses.json`, alerte à 80 %, secours au plafond ou si
+  l'API est injoignable. Sonnet si la phrase contient un déclencheur
+  (`config.DECLENCHEURS_COMPLEXE`).
 - **Mémoire** (`core/memoire.py`, `data/memoire.db`) : souvenirs avec détection de
   doublon et de contradiction, souvenirs remplacés désactivés (historique),
   confirmation pour les souvenirs importants, socle injecté à chaque message,
@@ -153,15 +170,18 @@ Repères techniques utiles :
 
 ## Zones fragiles connues
 
-- Une seule instance `Elise`, une seule réponse à la fois (`verrou_reponse`) ;
-  historique jamais tronqué.
+- Une seule instance `Elise`, une seule réponse à la fois (`verrou_reponse`).
 - `EtatElise` modifié par plusieurs threads.
 - Le micro ne réécoute qu'après la fin de la lecture : aucune interruption
   possible.
 - La reconnaissance vocale écrit l'audio dans `data/temp/micro_capture.wav`
   (contraire à la règle « audio jamais conservé »).
-- Les messages complets envoyés au modèle (mémoire comprise) sont affichés dans
-  les journaux.
+- Journaux : le cœur, le serveur et la reconnaissance vocale n'affichent plus le
+  contenu des échanges (`config.JOURNAUX_DETAILLES`), mais `core/memoire.py`
+  affiche encore les souvenirs analysés (à traiter en phase 2).
+- La mémoire (extraction, recherche) appelle Ollama directement, hors de la
+  couche du modèle : voulu, elle doit rester locale. Sans Ollama, la recherche
+  est sautée (socle seul) et l'extraction échoue sans bloquer la réponse.
 - Calendrier : un événement sur plusieurs jours n'apparaît que le premier jour.
 - Couplage Windows : `netstat`/`taskkill` dans `launcher.py`,
   `modules/applications.py` entièrement Windows.
@@ -178,8 +198,10 @@ Repères techniques utiles :
 - Lancement complet : `npx tauri dev`. Web seul :
   `python -m uvicorn interfaces.web:app --host 127.0.0.1 --port 8000`
   (depuis la racine du projet, pour les imports).
-- Tests : `python -m unittest tests.test_memoire` (sans Ollama ; les tests sur
-  vrais modèles sont sautés s'il est absent).
+- Tests : `python -m unittest tests.test_memoire tests.test_modele` (sans
+  réseau ni Ollama ; les tests sur vrais modèles sont sautés s'il est absent).
+- Validation de la couche sur les scénarios de la phase 0 (appels réels,
+  quelques centimes) : `python -m phase0.test_modeles --passage 6`.
 
 ## Règles pour Claude
 
