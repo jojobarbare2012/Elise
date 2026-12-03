@@ -32,7 +32,7 @@ python -m pip install torch torchaudio --index-url https://download.pytorch.org/
 ```
 
 ```powershell
-python -m pip install faster-whisper transformers "onnx-asr[cpu,hub]" sounddevice soundfile
+python -m pip install faster-whisper transformers accelerate "onnx-asr[cpu,hub]" sounddevice soundfile
 ```
 
 Vérifie que la carte graphique est bien vue (la commande doit afficher `True`) :
