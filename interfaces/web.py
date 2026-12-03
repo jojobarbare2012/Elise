@@ -280,7 +280,8 @@ def worker_vocal():
 
                 message = moteur_stt.ecouter(
                     stop_event=vocal_event,
-                    interruption=confirmation_vocale.evenement
+                    interruption=confirmation_vocale.evenement,
+                    sur_texte_partiel=envoyer_transcription_partielle
                 )
 
                 print(
@@ -336,6 +337,12 @@ def worker_vocal():
                 print("[VOCAL] ERREUR REPONSE :", repr(erreur), flush=True)
                 envoyer_reponse_websocket(f"\n\n*Erreur : {erreur}*")
                 assistant.etat.changer("IDLE")
+
+def envoyer_transcription_partielle(texte):
+    envoyer_evenement_websocket({
+        "type": "transcription_partielle",
+        "contenu": texte
+    })
 
 def envoyer_reponse_websocket(morceau):
 
@@ -490,30 +497,3 @@ async def websocket_endpoint(websocket: WebSocket):
 @app.get("/health")
 def health():
     return {"status": "ok"}
-
-@app.get("/services/whisper")
-def etat_whisper():
-    return {
-        "service": "whisper",
-        "actif": stt.est_actif()
-    }
-
-
-@app.post("/services/whisper/demarrer")
-def route_demarrer_whisper():
-    succes = stt.demarrer()
-
-    return {
-        "service": "whisper",
-        "actif": succes
-    }
-
-
-@app.post("/services/whisper/arreter")
-def route_arreter_whisper():
-    succes = stt.arreter()
-
-    return {
-        "service": "whisper",
-        "actif": False if succes else stt.est_actif()
-    }

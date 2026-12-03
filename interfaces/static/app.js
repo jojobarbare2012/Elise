@@ -1,11 +1,5 @@
 import { marked } from "./marked.esm.js";
 
-creerControleService(
-    "whisper",
-    "whisper-dot",
-    "whisper-toggle"
-);
-
 // Dépense du mois (estimation locale) et mode secours.
 function afficherBudget(etat) {
     const texte = document.getElementById("budget");
@@ -136,72 +130,6 @@ function scrollerEnBas() {
 
 
 
-function creerControleService(nom, dotId, boutonId) {
-    const dot = document.getElementById(dotId);
-    const bouton = document.getElementById(boutonId);
-
-    let actif = false;
-
-    function afficherEtat(nouvelEtat) {
-        actif = nouvelEtat;
-
-        dot.classList.toggle("on", actif);
-        dot.classList.toggle("off", !actif);
-
-        bouton.textContent =
-            actif ? "Arrêter" : "Démarrer";
-    }
-
-    async function actualiser() {
-        try {
-            const reponse = await fetch(`/services/${nom}`);
-            const donnees = await reponse.json();
-
-            afficherEtat(donnees.actif);
-
-        } catch (erreur) {
-            console.error(
-                `Erreur état ${nom} :`,
-                erreur
-            );
-
-            afficherEtat(false);
-        }
-    }
-
-    bouton.addEventListener("click", async () => {
-        bouton.disabled = true;
-        bouton.textContent = "...";
-
-        const action =
-            actif ? "arreter" : "demarrer";
-
-        try {
-            const reponse = await fetch(
-                `/services/${nom}/${action}`,
-                {
-                    method: "POST"
-                }
-            );
-
-            const donnees = await reponse.json();
-
-            afficherEtat(donnees.actif);
-
-        } catch (erreur) {
-            console.error(
-                `Erreur contrôle ${nom} :`,
-                erreur
-            );
-
-            await actualiser();
-        }
-
-        bouton.disabled = false;
-    });
-
-    actualiser();
-}
 
 function ajouterMessage(auteur, texte) {
     const message = document.createElement("div");
@@ -326,11 +254,30 @@ socket.addEventListener("open", () => {
 
 let messageEliseCourant = null;
 let texteEliseCourant = "";
+// Ce que Jonathan est en train de dire (texte provisoire de la transcription).
+let messagePartiel = null;
 
 socket.addEventListener("message", (event) => {
     const donnees = JSON.parse(event.data);
 
+    if (donnees.type === "transcription_partielle") {
+        if (messagePartiel === null) {
+            messagePartiel = document.createElement("div");
+            messagePartiel.classList.add("message", "user", "partiel");
+            conversation.appendChild(messagePartiel);
+        }
+
+        messagePartiel.textContent = donnees.contenu;
+        scrollerEnBas();
+        return;
+    }
+
     if (donnees.type === "transcription") {
+        if (messagePartiel !== null) {
+            messagePartiel.remove();
+            messagePartiel = null;
+        }
+
         autoScrollActif = true;
         ajouterMessage("Vous", donnees.contenu);
 

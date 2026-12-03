@@ -283,6 +283,12 @@ main.main-content {
     border-bottom-right-radius: 5px;
 }
 
+/* Texte provisoire pendant que Jonathan parle */
+.message.user.partiel {
+    opacity: 0.6;
+    font-style: italic;
+}
+
 .message.elise {
     max-width: 78%;
     margin-right: auto;
