@@ -5,8 +5,9 @@ Tout ce qui dépend de la machine ou d'un choix technique (chemins, ports,
 modèles) est réuni ici. Les modules lisent ces valeurs au lieu de les écrire
 en dur.
 
-Jamais de secret dans ce fichier : les clés (API, comptes) viendront de
-variables d'environnement ou du fichier .env, qui n'est pas suivi par Git.
+Jamais de secret dans ce fichier : la clé de l'API Claude vient de la
+variable d'environnement ANTHROPIC_API_KEY ou du fichier .env, qui n'est pas
+suivi par Git.
 """
 
 from pathlib import Path
@@ -31,8 +32,18 @@ CHEMIN_SPOTIFY_CONFIG = DOSSIER_DATA / "spotify.json"
 CHEMIN_SPOTIFY_JETON = DOSSIER_DATA / "spotify_jeton.json"
 CHEMIN_SPOTIFY_MIROIR = DOSSIER_DATA / "spotify_miroir.json"
 
+# Dépenses de l'API par mois (estimation locale, sans contenu personnel).
+CHEMIN_DEPENSES = DOSSIER_DATA / "depenses.json"
+
 # Surnoms des applications (suivi par Git).
 CHEMIN_SURNOMS_APPLICATIONS = DOSSIER_DATA / "applications.json"
+
+# Prompt d'Élise, validé en phase 0 (D135). Le fichier fait foi : le code
+# lit ses blocs ```text (prompt système, puis mode secours).
+CHEMIN_PROMPT = RACINE_PROJET / "docs" / "phase1" / "prompt_elise.md"
+
+# Secrets locaux (clé de l'API Claude), jamais suivis par Git.
+FICHIER_ENV = RACINE_PROJET / ".env"
 
 # Fichier créé par Tauri pour demander l'arrêt du lanceur.
 FICHIER_ARRET = DOSSIER_DATA / "shutdown.flag"
@@ -56,18 +67,86 @@ URL_WEB = f"http://{HOTE_WEB}:{PORT_WEB}"
 
 
 # ------------------------------------------------------------
-# Modèles
+# Modèles (chapitre 08, D93 à D98, D130, D136)
 # ------------------------------------------------------------
 
-# Ollama, local. La bibliothèque Python `ollama` utilisée par le cœur et la
-# mémoire lit sa propre adresse (variable OLLAMA_HOST, 127.0.0.1:11434 par
-# défaut) : garder les deux identiques.
+# Adresse fixée explicitement : une variable ANTHROPIC_BASE_URL héritée de
+# l'environnement ne doit jamais détourner la clé vers un autre serveur.
+URL_API_ANTHROPIC = "https://api.anthropic.com"
+
+# Conversation : Haiku, effort bas, réflexion adaptative (validé en phase 0).
+MODELE_CONVERSATION = "claude-haiku-5-5"
+EFFORT_CONVERSATION = "low"
+
+# Tâches complexes : Sonnet avec réflexion (24/24 en phase 0).
+MODELE_COMPLEXE = "claude-sonnet-5-5"
+EFFORT_COMPLEXE = "medium"
+
+# Une phrase qui contient l'un de ces mots fait répondre Sonnet (D97 : « je
+# peux le forcer »). Comparaison sans accents ni majuscules. Liste provisoire.
+DECLENCHEURS_COMPLEXE = (
+    "reflechis bien",
+    "prends le temps",
+    "utilise sonnet",
+)
+
+# Ollama, local. La bibliothèque Python `ollama` utilisée par la mémoire lit
+# sa propre adresse (variable OLLAMA_HOST, 127.0.0.1:11434 par défaut) :
+# garder les deux identiques.
 URL_OLLAMA = "http://127.0.0.1:11434"
 
-# Conversation : modèle de la V0, remplacé par l'API Claude à l'étape 1.1.
-MODELE_CONVERSATION = "qwen3:14b"
+# Secours (budget épuisé ou API injoignable) : local, rôle restreint (D136).
+# Chargé seulement quand il sert (~6 Go de VRAM).
+MODELE_SECOURS = "ministral-3:8b"
+# Le prompt et les outils dépassent 4096 tokens : sans ça, Ollama tronque
+# le début du prompt sans prévenir.
+TAILLE_CONTEXTE_SECOURS = 8192
 
 # Mémoire (phase 2) : extraction et recherche restent en local, car elles
 # voient des données sensibles (chapitre 09).
 MODELE_MEMOIRE = "qwen3:4b"
 MODELE_EMBEDDING = "bge-m3"
+
+
+# ------------------------------------------------------------
+# Historique de conversation
+# ------------------------------------------------------------
+
+# Au-delà de HISTORIQUE_MAX_ECHANGES messages de Jonathan, les plus anciens
+# sont retirés pour n'en garder que HISTORIQUE_ECHANGES_GARDES. La coupe se
+# fait par paquets : le cache du prompt n'est perdu qu'une fois par paquet.
+# La mémoire à long terme n'est pas concernée.
+HISTORIQUE_MAX_ECHANGES = 20
+HISTORIQUE_ECHANGES_GARDES = 12
+
+
+# ------------------------------------------------------------
+# Budget (D96, D98)
+# ------------------------------------------------------------
+
+PLAFOND_MENSUEL_EUROS = 20.0
+SEUIL_ALERTE_BUDGET = 0.80
+
+# Les prix de l'API sont en dollars. 1 dollar compté pour 1 euro : c'est
+# prudent (le dollar vaut en général un peu moins), le compteur surestime
+# donc légèrement la dépense.
+EUROS_PAR_DOLLAR = 1.0
+
+# Dollars par million de tokens, relevés le 2026-11-03 (prompts de moins de
+# 100 000 tokens). cache_ecrit : écriture du cache de 5 minutes.
+PRIX_MODELES = {
+    "claude-haiku-5-5": {"entree": 0.10, "sortie": 0.50, "cache_lu": 0.01, "cache_ecrit": 0.125},
+    "claude-sonnet-5-5": {"entree": 2.00, "sortie": 10.00, "cache_lu": 0.10, "cache_ecrit": 2.50},
+    # Repli automatique de Sonnet 5.5 en cas de refus (même prix d'entrée et de sortie).
+    "claude-sonnet-5": {"entree": 2.00, "sortie": 10.00, "cache_lu": 0.20, "cache_ecrit": 2.50},
+}
+
+
+# ------------------------------------------------------------
+# Journaux
+# ------------------------------------------------------------
+
+# False : les journaux ne montrent jamais le contenu des échanges (messages,
+# mémoire, résultats d'outils), seulement leur taille. True seulement pour
+# diagnostiquer un bug, puis remettre False.
+JOURNAUX_DETAILLES = False

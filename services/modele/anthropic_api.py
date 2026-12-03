@@ -1,0 +1,268 @@
+"""
+Fournisseur : API Claude (Haiku pour la conversation, Sonnet pour le complexe).
+
+Configuration validée en phase 0 (D130) : réflexion adaptative, effort
+réglé par modèle, prompt système en cache. Le contexte du moment est un
+message système placé après l'historique : il change à chaque minute sans
+casser le cache de ce qui précède.
+
+Points de cache (4 au plus par requête) :
+1. fin du prompt système (les outils, rendus avant, sont inclus) ;
+2. fin de l'historique des échanges précédents ;
+3. automatique, en fin de requête, pour les tours d'outils de la réponse.
+"""
+
+from threading import Lock
+
+import config
+
+from .communs import AppelOutil, ErreurModeleIndisponible, TourModele
+
+
+_client = None
+_verrou_client = Lock()
+
+ARRETS = {
+    "tool_use": "outils",
+    "refusal": "refus",
+    "max_tokens": "limite",
+}
+
+
+def obtenir_client():
+    """Client partagé, créé au premier appel (la clé est lue à ce moment-là)."""
+    global _client
+
+    with _verrou_client:
+        if _client is None:
+            import anthropic
+            from dotenv import load_dotenv
+
+            # .env complète l'environnement sans écraser une variable déjà définie.
+            load_dotenv(config.FICHIER_ENV)
+
+            _client = anthropic.Anthropic(
+                base_url=config.URL_API_ANTHROPIC,
+                # Hors ligne, on veut passer vite au secours ; une fois
+                # connecté, la réflexion peut laisser le flux silencieux.
+                timeout=anthropic.Timeout(120.0, connect=5.0),
+                max_retries=2,
+            )
+
+        return _client
+
+
+def _bloc_texte(texte):
+    return {"type": "text", "text": texte}
+
+
+def convertir_historique(historique):
+    """
+    Historique neutre -> messages de l'API.
+
+    Un appel d'outil sans résultat (ou l'inverse) est retiré : l'API
+    refuserait la requête. Les textes vides sont ignorés.
+    """
+    ids_appels = {
+        appel["id"]
+        for message in historique
+        if message["role"] == "assistant"
+        for appel in message.get("appels", [])
+    }
+    ids_resultats = {
+        message["id"]
+        for message in historique
+        if message["role"] == "outil"
+    }
+
+    messages = []
+
+    for message in historique:
+        role = message["role"]
+
+        if role == "user":
+            if message["content"]:
+                messages.append({
+                    "role": "user",
+                    "content": [_bloc_texte(message["content"])]
+                })
+
+        elif role == "assistant":
+            blocs = []
+
+            if message.get("content", "").strip():
+                blocs.append(_bloc_texte(message["content"]))
+
+            for appel in message.get("appels", []):
+                if appel["id"] in ids_resultats:
+                    blocs.append({
+                        "type": "tool_use",
+                        "id": appel["id"],
+                        "name": appel["nom"],
+                        "input": appel["arguments"],
+                    })
+
+            if blocs:
+                messages.append({"role": "assistant", "content": blocs})
+
+        elif role == "outil":
+            if message["id"] not in ids_appels:
+                continue
+
+            bloc = {
+                "type": "tool_result",
+                "tool_use_id": message["id"],
+                "content": message["contenu"],
+            }
+
+            if message.get("erreur"):
+                bloc["is_error"] = True
+
+            precedent = messages[-1] if messages else None
+
+            if (
+                precedent
+                and precedent["role"] == "user"
+                and precedent["content"][-1]["type"] == "tool_result"
+            ):
+                precedent["content"].append(bloc)
+            else:
+                messages.append({"role": "user", "content": [bloc]})
+
+    # L'API exige que la conversation commence par Jonathan.
+    while messages and messages[0]["role"] != "user":
+        messages.pop(0)
+
+    return messages
+
+
+class FournisseurAnthropic:
+    payant = True
+
+    def __init__(self, modele, effort, max_tokens=16000, replis=False, client=None):
+        self.modele = modele
+        self.effort = effort
+        self.max_tokens = max_tokens
+        # Sonnet 5.5 : en cas de refus, le serveur relance lui-même la
+        # requête sur un autre modèle (testé en phase 0).
+        self.replis = replis
+        self._client = client
+
+    def nom(self):
+        return self.modele
+
+    def nouvelle_conversation(self, systeme, historique, message, contexte, outils):
+        messages = convertir_historique(historique)
+
+        if messages:
+            messages[-1]["content"][-1]["cache_control"] = {"type": "ephemeral"}
+
+        messages.append({"role": "user", "content": [_bloc_texte(message)]})
+        messages.append({"role": "system", "content": contexte})
+
+        return {
+            "systeme": [{
+                "type": "text",
+                "text": systeme,
+                "cache_control": {"type": "ephemeral"},
+            }],
+            "outils": outils,
+            "messages": messages,
+        }
+
+    def _ouvrir_flux(self, etat):
+        client = self._client or obtenir_client()
+
+        parametres = dict(
+            model=self.modele,
+            max_tokens=self.max_tokens,
+            system=etat["systeme"],
+            tools=etat["outils"],
+            messages=etat["messages"],
+            thinking={"type": "adaptive"},
+            output_config={"effort": self.effort},
+            cache_control={"type": "ephemeral"},
+        )
+
+        if self.replis:
+            return client.beta.messages.stream(
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                **parametres,
+            )
+
+        return client.messages.stream(**parametres)
+
+    def appeler(self, etat, sur_texte):
+        import anthropic
+
+        for essai in range(3):
+            try:
+                with self._ouvrir_flux(etat) as flux:
+                    for evenement in flux:
+                        if evenement.type == "text" and evenement.text:
+                            sur_texte(evenement.text)
+
+                    final = flux.get_final_message()
+
+                break
+
+            except ValueError:
+                # Arguments d'outil illisibles : on relance l'appel.
+                if essai == 2:
+                    raise ErreurModeleIndisponible("arguments d'outil illisibles")
+
+            except anthropic.AnthropicError as erreur:
+                raise ErreurModeleIndisponible(type(erreur).__name__) from erreur
+
+            except TypeError as erreur:
+                # Le SDK lève TypeError quand aucune clé n'est configurée.
+                raise ErreurModeleIndisponible("aucune clé API") from erreur
+
+        texte = "".join(
+            bloc.text
+            for bloc in final.content
+            if bloc.type == "text"
+        )
+
+        appels = [
+            AppelOutil(id=bloc.id, nom=bloc.name, arguments=bloc.input)
+            for bloc in final.content
+            if bloc.type == "tool_use"
+        ]
+
+        detail_refus = None
+        if final.stop_reason == "refusal" and getattr(final, "stop_details", None):
+            detail_refus = getattr(final.stop_details, "category", None)
+
+        return TourModele(
+            texte=texte,
+            appels=appels,
+            arret=ARRETS.get(final.stop_reason, "fin"),
+            modele=final.model,
+            usage=final.usage.model_dump(),
+            brut=final.content,
+            detail_refus=detail_refus,
+        )
+
+    def ajouter_resultats(self, etat, tour, resultats):
+        """resultats : liste de (AppelOutil, contenu texte, est_erreur)."""
+        # La réflexion est renvoyée telle quelle pendant la réponse.
+        etat["messages"].append({"role": "assistant", "content": tour.brut})
+
+        blocs = []
+
+        for appel, contenu, est_erreur in resultats:
+            bloc = {
+                "type": "tool_result",
+                "tool_use_id": appel.id,
+                "content": contenu,
+            }
+
+            if est_erreur:
+                bloc["is_error"] = True
+
+            blocs.append(bloc)
+
+        # Tous les résultats dans un seul message, comme l'API l'attend.
+        etat["messages"].append({"role": "user", "content": blocs})

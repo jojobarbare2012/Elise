@@ -7,12 +7,10 @@ import config
 
 
 URL_OLLAMA = config.URL_OLLAMA
-MODELE_PRINCIPAL = config.MODELE_CONVERSATION
 
-# Le prompt et les outils prennent déjà ~4000 tokens : avec les 4096
-# par défaut d'Ollama, l'historique était jeté dès quelques échanges.
-# 8192 coûte ~830 Mo de VRAM de plus.
-TAILLE_CONTEXTE = 8192
+# Depuis l'étape 1.1, Ollama ne sert plus qu'à la mémoire et au secours.
+MODELE_PRINCIPAL = config.MODELE_SECOURS
+TAILLE_CONTEXTE = config.TAILLE_CONTEXTE_SECOURS
 
 
 def est_actif():
@@ -64,10 +62,9 @@ def charger_modele(
             }
         ],
         "stream": False,
-        "think": False,
         "keep_alive": keep_alive,
-        # Doit rester identique à core/elise.py, sinon Ollama
-        # recharge le modèle au premier message.
+        # Doit rester identique à services/modele/ollama_local.py, sinon
+        # Ollama recharge le modèle au premier message.
         "options": {
             "num_ctx": TAILLE_CONTEXTE
         }

@@ -10,7 +10,11 @@ fastapi==0.165.0
 uvicorn[standard]==0.55.0
 pydantic==2.14.4
 
-# Modèles locaux (conversation de la V0 jusqu'à l'étape 1.1, mémoire)
+# Modèle de conversation : API Claude (clé lue dans .env)
+anthropic==2.16.0
+python-dotenv==1.2.4
+
+# Modèles locaux : mémoire et secours
 ollama==0.6.4
 
 # Audio
