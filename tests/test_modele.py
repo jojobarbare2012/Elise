@@ -577,6 +577,15 @@ class FauxClient:
         return self._stream(**parametres)
 
 
+def erreur_http(statut):
+    import anthropic
+    import httpx2
+
+    requete = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    reponse = httpx2.Response(statut, request=requete)
+    return anthropic.APIStatusError(f"erreur {statut}", response=reponse, body=None)
+
+
 HISTORIQUE_AVEC_OUTIL = [
     {"role": "user", "content": "ajoute dentiste"},
     {"role": "assistant", "content": "", "appels": [
@@ -674,20 +683,54 @@ class TestAnthropic(unittest.TestCase):
         self.assertEqual(tour.texte, "OK")
         self.assertEqual(len(client.parametres), 2)
 
-    def test_erreurs_vers_secours(self):
+    def appeler(self, client, textes=None):
+        fournisseur = anthropic_api.FournisseurAnthropic("claude-haiku-5-5", "low", client=client)
+        etat = fournisseur.nouvelle_conversation("S", [], "m", "C", [])
+        return fournisseur.appeler(etat, (textes if textes is not None else []).append)
+
+    def test_erreurs_vers_secours_sans_nouvel_essai(self):
         import anthropic
 
-        requete = mock.Mock()
-
         for erreur in (
-                anthropic.APIConnectionError(request=requete),
+                anthropic.APIConnectionError(request=mock.Mock()),
+                anthropic.APITimeoutError(request=mock.Mock()),
                 TypeError("Could not resolve authentication method"),
+                erreur_http(401),
+                erreur_http(400),
         ):
-            client = FauxClient([erreur])
-            fournisseur = anthropic_api.FournisseurAnthropic("claude-haiku-5-5", "low", client=client)
+            client = FauxClient([erreur, FauxFlux([], message_final([bloc(type="text", text="OK")]))])
 
             with self.assertRaises(ErreurModeleIndisponible):
-                fournisseur.appeler(fournisseur.nouvelle_conversation("S", [], "m", "C", []), lambda m: None)
+                self.appeler(client)
+
+            # Réseau coupé : aucune nouvelle tentative, le secours répond vite.
+            self.assertEqual(len(client.parametres), 1, erreur)
+
+    def test_erreur_passagere_reessayee_une_fois(self):
+        final = message_final([bloc(type="text", text="OK")])
+
+        with mock.patch.object(anthropic_api.time, "sleep") as pause:
+            client = FauxClient([erreur_http(529), FauxFlux([], final)])
+            self.assertEqual(self.appeler(client).texte, "OK")
+            pause.assert_called_once_with(anthropic_api.DELAI_NOUVEL_ESSAI)
+
+            client = FauxClient([erreur_http(529), erreur_http(500), FauxFlux([], final)])
+            with self.assertRaises(ErreurModeleIndisponible):
+                self.appeler(client)
+            self.assertEqual(len(client.parametres), 2)
+
+    def test_pas_de_nouvel_essai_apres_un_debut_de_texte(self):
+        final = message_final([bloc(type="text", text="OK")])
+        client = FauxClient([
+            FauxFlux([bloc(type="text", text="Je ")], None, erreur=erreur_http(529)),
+            FauxFlux([], final),
+        ])
+
+        with mock.patch.object(anthropic_api.time, "sleep"):
+            with self.assertRaises(ErreurModeleIndisponible):
+                self.appeler(client)
+
+        self.assertEqual(len(client.parametres), 1)
 
     def test_sonnet_avec_repli_serveur(self):
         client = FauxClient([FauxFlux([], message_final([bloc(type="text", text="OK")]))])

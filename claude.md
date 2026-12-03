@@ -89,12 +89,14 @@ terminal, le niveau s'applique commande par commande.
 **Phase 1 : conversation vocale rapide et fluide**, qu'on peut interrompre.
 Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
 
-- Étape 1.0 (socle) : faite (configuration centrale, `requirements.txt`,
-  installation Windows, serveur local, Fish et WSL retirés). Reste à valider
-  sur le PC : démarrage depuis un clone neuf.
-- Étape **1.1 (modèle)** : couche d'abstraction écrite (`services/modele/`).
-  Reste à valider : passage 6 de `phase0/test_modeles.py` et essai réel sur le
-  PC (délai réseau, coût affiché).
+- Étape 1.0 (socle) : **validée le 2026-12-03** sur le PC (clone neuf,
+  `installer.ps1`, `npx tauri dev`).
+- Étape 1.1 (modèle) : **validée le 2026-12-03**. Passage 6 de
+  `phase0/test_modeles.py` équivalent au passage 5 (0,0047 $ pour 16
+  scénarios, cache relu) ; essai réel : Haiku, Sonnet sur demande (cache relu
+  dès le 2e message, premier texte 0,7 s), secours hors ligne annoncé.
+- Prochaine étape : **1.2 (voix)** : Pocket TTS en flux, normalisation du
+  texte, lecture coupable.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -182,6 +184,12 @@ Repères techniques utiles :
 - La mémoire (extraction, recherche) appelle Ollama directement, hors de la
   couche du modèle : voulu, elle doit rester locale. Sans Ollama, la recherche
   est sautée (socle seul) et l'extraction échoue sans bloquer la réponse.
+- La mémoire retient parfois une demande ponctuelle comme un projet (vu le
+  2026-12-03 : « Jonathan demande de réfléchir aux étapes de la démarche de
+  projet ») : à traiter en phase 2.
+- Secours : le premier appel charge ministral-3:8b (~6 Go de VRAM), donc
+  quelques secondes de plus. Le préchargement occuperait la VRAM en
+  permanence (D128) : à décider à l'étape 1.5.
 - Calendrier : un événement sur plusieurs jours n'apparaît que le premier jour.
 - Couplage Windows : `netstat`/`taskkill` dans `launcher.py`,
   `modules/applications.py` entièrement Windows.

@@ -12,6 +12,7 @@ Points de cache (4 au plus par requête) :
 3. automatique, en fin de requête, pour les tours d'outils de la réponse.
 """
 
+import time
 from threading import Lock
 
 import config
@@ -21,6 +22,10 @@ from .communs import AppelOutil, ErreurModeleIndisponible, TourModele
 
 _client = None
 _verrou_client = Lock()
+
+# Une erreur passagère du serveur (surcharge, 429, 5xx) est réessayée une
+# fois après ce délai, si aucun texte n'est encore parti.
+DELAI_NOUVEL_ESSAI = 1.0
 
 ARRETS = {
     "tool_use": "outils",
@@ -43,10 +48,15 @@ def obtenir_client():
 
             _client = anthropic.Anthropic(
                 base_url=config.URL_API_ANTHROPIC,
-                # Hors ligne, on veut passer vite au secours ; une fois
-                # connecté, la réflexion peut laisser le flux silencieux.
-                timeout=anthropic.Timeout(120.0, connect=5.0),
-                max_retries=2,
+                # Hors ligne, on veut passer vite au secours : connexion
+                # courte. Une fois connecté, la réflexion peut laisser le
+                # flux silencieux un moment.
+                timeout=anthropic.Timeout(120.0, connect=3.0),
+                # Pas de nouvelles tentatives automatiques : réseau coupé, le
+                # SDK en ferait deux de plus avant d'abandonner (9 s mesurées
+                # le 2026-12-03 avec le chargement du secours). Les erreurs
+                # passagères du serveur sont réessayées dans appeler().
+                max_retries=0,
             )
 
         return _client
@@ -196,11 +206,17 @@ class FournisseurAnthropic:
     def appeler(self, etat, sur_texte):
         import anthropic
 
-        for essai in range(3):
+        essais_json = 0
+        erreur_passagere_reessayee = False
+
+        while True:
+            texte_emis = False
+
             try:
                 with self._ouvrir_flux(etat) as flux:
                     for evenement in flux:
                         if evenement.type == "text" and evenement.text:
+                            texte_emis = True
                             sur_texte(evenement.text)
 
                     final = flux.get_final_message()
@@ -209,8 +225,30 @@ class FournisseurAnthropic:
 
             except ValueError:
                 # Arguments d'outil illisibles : on relance l'appel.
-                if essai == 2:
+                essais_json += 1
+
+                if essais_json > 2:
                     raise ErreurModeleIndisponible("arguments d'outil illisibles")
+
+            except anthropic.APIConnectionError as erreur:
+                # Réseau coupé ou délai dépassé : le secours répond tout de suite.
+                raise ErreurModeleIndisponible(type(erreur).__name__) from erreur
+
+            except anthropic.APIStatusError as erreur:
+                passagere = erreur.status_code == 429 or erreur.status_code >= 500
+
+                # Un seul nouvel essai, et seulement si rien n'a encore été dit
+                # (sinon Jonathan entendrait le début deux fois).
+                if passagere and not texte_emis and not erreur_passagere_reessayee:
+                    erreur_passagere_reessayee = True
+                    print(
+                        f"[MODELE] Erreur passagère ({erreur.status_code}), nouvel essai.",
+                        flush=True
+                    )
+                    time.sleep(DELAI_NOUVEL_ESSAI)
+                    continue
+
+                raise ErreurModeleIndisponible(type(erreur).__name__) from erreur
 
             except anthropic.AnthropicError as erreur:
                 raise ErreurModeleIndisponible(type(erreur).__name__) from erreur
