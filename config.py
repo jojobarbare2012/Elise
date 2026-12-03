@@ -161,6 +161,32 @@ CORRECTIONS_VOCABULAIRE = [
 
 
 # ------------------------------------------------------------
+# Conversation (étape 1.4, D14, D111)
+# ------------------------------------------------------------
+
+# Écoute permanente dès le lancement (le bouton la met en pause).
+ECOUTE_AU_DEMARRAGE = True
+
+# Hors conversation, seules les phrases adressées à Élise sont traitées :
+# son nom parmi les premiers mots (« Élise, … », « Dis Élise, … »). Les
+# autres sont jetées aussitôt, jamais envoyées ni gardées.
+MOTS_REVEIL = ("elise", "elyse", "elize", "eliz")
+MOTS_MAX_AVANT_REVEIL = 3
+
+# Après une réponse, la conversation reste ouverte : plus besoin de dire
+# « Élise ». Elle se ferme après ce silence (compté depuis la fin de la
+# réponse d'Élise) ou sur une commande de fermeture.
+FENETRE_CONVERSATION_S = 30
+COMMANDES_FERMETURE = ("merci, c'est bon",)
+
+# Jonathan parle depuis ce temps pendant qu'Élise parle ou réfléchit : elle
+# se tait. Un « mm » ou un « ok » suffit à la couper (choix du 2026-12-03,
+# à ajuster à l'usage). Se teste au casque : sans suppression d'écho, des
+# haut-parleurs feraient entendre sa propre voix à Élise.
+SEUIL_INTERRUPTION_S = 0.3
+
+
+# ------------------------------------------------------------
 # Voix (étape 1.2, D131 à D133)
 # ------------------------------------------------------------
 

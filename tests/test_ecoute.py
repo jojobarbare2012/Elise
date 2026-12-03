@@ -147,6 +147,40 @@ class TestEcoute(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(len(partiels), nombre)   # plus rien après le texte final
 
+    def test_debut_et_parole_soutenue_signales(self):
+        from services.stt import DetecteurPhrase
+        import config
+
+        moteur = stt.STT(modele=FauxParakeet(lambda blocs: "oui"), vad=vad_simple)
+        moteur.duree_silence = 0.1
+        debuts, soutenues = [], []
+        detecteur = DetecteurPhrase(
+            moteur,
+            sur_debut=debuts.append,
+            sur_parole_soutenue=soutenues.append,
+        )
+
+        blocs_pour_seuil = int(config.SEUIL_INTERRUPTION_S / moteur.duree_bloc) + 1
+
+        for _ in range(3):
+            detecteur.traiter(VOIX)
+        self.assertEqual(len(debuts), 1)
+        self.assertEqual(soutenues, [])
+
+        for _ in range(blocs_pour_seuil):
+            detecteur.traiter(VOIX)
+        self.assertEqual(soutenues, debuts)   # même instant de début
+
+        finie = False
+        while not finie:
+            finie = detecteur.traiter(SILENCE)
+        self.assertEqual(detecteur.texte, "oui")
+
+        # Phrase suivante : tout repart de zéro.
+        detecteur.nouvelle_phrase()
+        self.assertFalse(detecteur.a_commence)
+        self.assertIsNone(detecteur.texte)
+
     def test_rien_n_est_ecrit_sur_le_disque(self):
         moteur, parakeet, actif = self.moteur([VOIX] * 10, lambda blocs: "oui")
 
@@ -156,3 +190,62 @@ class TestEcoute(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FauxFluxPermanent:
+    """Micro ouvert en continu : une phrase, puis du silence, jusqu'à stop()."""
+
+    def __init__(self, blocs, callback, **options):
+        self.blocs = blocs
+        self.callback = callback
+        self.fini = threading.Event()
+        self.ferme = False
+
+    def start(self):
+        def debiter():
+            for bloc in self.blocs:
+                if self.fini.wait(0.001):
+                    return
+                self.callback(bloc, 512, None, None)
+            while not self.fini.wait(0.001):
+                self.callback(SILENCE, 512, None, None)
+
+        threading.Thread(target=debiter, daemon=True).start()
+
+    def stop(self):
+        self.fini.set()
+
+    def close(self):
+        self.ferme = True
+
+
+class TestEcoutePermanente(unittest.TestCase):
+    def test_phrases_annoncees_puis_pause(self):
+        from services import ecoute
+
+        moteur = stt.STT(modele=FauxParakeet(lambda blocs: "Élise, bonjour."), vad=vad_simple)
+        moteur.duree_silence = 0.1
+        flux = []
+
+        def fabrique(**options):
+            flux.append(FauxFluxPermanent([VOIX] * 15, options["callback"]))
+            return flux[-1]
+
+        phrases, debuts = [], []
+
+        with mock.patch.object(ecoute.sd, "InputStream", fabrique):
+            permanente = ecoute.EcoutePermanente(
+                moteur, sur_debut=debuts.append, sur_phrase=phrases.append
+            )
+            permanente.demarrer()
+
+            debut = time.perf_counter()
+            while not phrases and time.perf_counter() - debut < 3:
+                time.sleep(0.01)
+
+            permanente.pause()
+
+        self.assertEqual(phrases, ["Élise, bonjour."])
+        self.assertEqual(len(debuts), 1)
+        self.assertFalse(permanente.est_active())
+        self.assertTrue(flux[0].ferme)
