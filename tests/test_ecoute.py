@@ -77,6 +77,40 @@ class TestCorrection(unittest.TestCase):
             self.assertFalse(correction_stt.semble_inachevee(texte), texte)
 
 
+class TestAmorce(unittest.TestCase):
+    def test_mots_de_l_amorce_retires(self):
+        resultat = types.SimpleNamespace(
+            text="Bon, je t'écoute. Élise, mode muet.",
+            tokens=[" Bon", ",", " je", " t'", "écoute", ".", " É", "lise", ",", " mode", " mu", "et", "."],
+            timestamps=[0.1, 0.2, 0.4, 0.6, 0.7, 0.9, 1.5, 1.6, 1.7, 1.9, 2.1, 2.2, 2.3],
+        )
+
+        self.assertEqual(stt.texte_apres(resultat, 1.2), "Élise, mode muet.")
+
+    def test_transcription_avec_amorce_pour_les_phrases_courtes(self):
+        recus = []
+
+        class FauxHorodate:
+            def recognize(self, audio, sample_rate):
+                recus.append(len(audio))
+                return types.SimpleNamespace(
+                    text="Bon. Oui.", tokens=[" Bon", ".", " Oui", "."],
+                    timestamps=[0.1, 0.2, 1.4, 1.5],
+                )
+
+        modele = types.SimpleNamespace(
+            recognize=lambda audio, sample_rate: "phrase longue",
+            with_timestamps=lambda: FauxHorodate(),
+        )
+        moteur = stt.STT(modele=modele, vad=vad_simple)
+        moteur.definir_amorce(np.zeros(24000, dtype=np.float32), 24000)   # 1 s
+
+        self.assertEqual(moteur.transcrire(np.zeros(16000, dtype=np.float32)), "Oui.")
+        # 1 s d'amorce + 0,3 s de silence + 1 s de phrase.
+        self.assertEqual(recus[-1], 16000 + 4800 + 16000)
+        self.assertEqual(moteur.transcrire(np.zeros(16000 * 10, dtype=np.float32)), "phrase longue")
+
+
 class TestEcoute(unittest.TestCase):
     def moteur(self, blocs, textes):
         parakeet = FauxParakeet(textes)

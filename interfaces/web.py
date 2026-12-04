@@ -72,6 +72,18 @@ if not stt.demarrer():
 print("[WEB INIT] chargement de la voix", flush=True)
 moteur_voix = charger_moteur_voix()
 
+# Amorce en français pour l'écoute des phrases courtes (dite par la voix).
+if stt.obtenir() is not None and moteur_voix is not None:
+    try:
+        from services.voix.pocket import synthetiser
+
+        stt.obtenir().definir_amorce(
+            synthetiser(moteur_voix, config.AMORCE_FRANCAIS),
+            moteur_voix.frequence,
+        )
+    except Exception as erreur:
+        print("[WEB INIT] Amorce de l'écoute impossible :", repr(erreur), flush=True)
+
 print("[WEB INIT] avant Elise", flush=True)
 
 assistant = Elise(

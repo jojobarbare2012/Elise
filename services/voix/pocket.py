@@ -75,6 +75,14 @@ def avec_vitesse(chemin):
     return chemin.with_name(f"{chemin.stem}_x{config.VITESSE_VOIX:.2f}{chemin.suffix}")
 
 
+def synthetiser(moteur, texte):
+    """Phrase entière en un seul tableau (pour l'amorce de l'écoute)."""
+    import numpy as np
+    from threading import Event
+
+    return np.concatenate(list(moteur.generer(texte, Event())))
+
+
 def preparer_reference():
     """
     La voix de la V0 en WAV mono, coupée à 15 s (comme en phase 0), puis

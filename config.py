@@ -119,6 +119,13 @@ MODELE_STT = "nemo-parakeet-tdt-0.6b-v3"
 # souvent faible (« C'est… » perdu avec 0,16 s, essai du 2026-12-03).
 PRE_ENREGISTREMENT_S = 0.5
 
+# Parakeet devine la langue : sur une phrase courte, il bascule souvent en
+# anglais (« Élise » entendu « It is. », journal du 2026-12-03). Une amorce en
+# français, dite par la voix d'Élise, est placée avant les phrases courtes,
+# puis ses mots sont retirés grâce à l'horodatage.
+AMORCE_FRANCAIS = "Bon, je t'écoute."
+DUREE_MAX_AMORCE_S = 4.0
+
 # Silence qui marque la fin d'une phrase (1,3 s dans la V0).
 FIN_DE_PHRASE_S = 0.5
 # Attente en plus si la phrase semble inachevée (« et… », « parce que… »).

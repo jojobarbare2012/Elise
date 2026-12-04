@@ -9,6 +9,9 @@ Essai de l'écoute (validation de l'étape 1.3), depuis la racine du projet.
     python -m services.essai_ecoute --micro
         Écoute au micro, phrase après phrase (Ctrl+C pour arrêter).
 
+    Ajouter --comparer : chaque essai est fait sans puis avec l'amorce en
+    français (voix d'Élise placée avant les phrases courtes).
+
 Les enregistrements restent sur le PC : rien n'est envoyé ni écrit.
 """
 
@@ -154,6 +157,8 @@ def essai_enregistrements(moteur, dossier):
     )
     print(f"Transcription seule : médiane {statistics.median(calculs):.2f} s")
 
+    return lignes
+
 
 def essai_micro(moteur):
     actif = threading.Event()
@@ -179,14 +184,48 @@ def main():
     analyseur.add_argument("--dossier", default="phase0/stt/enregistrements",
                            help="dossier des enregistrements de la phase 0")
     analyseur.add_argument("--micro", action="store_true", help="essai en direct au micro")
+    analyseur.add_argument("--sans-amorce", action="store_true", help="sans l'amorce en français")
+    analyseur.add_argument("--comparer", action="store_true", help="sans puis avec l'amorce")
     arguments = analyseur.parse_args()
 
     moteur = stt.STT()
+
+    if arguments.comparer and not arguments.micro:
+        print("\n##### SANS AMORCE #####")
+        sans = essai_enregistrements(moteur, arguments.dossier) or []
+        amorcer(moteur)
+        print("\n##### AVEC AMORCE #####")
+        avec = essai_enregistrements(moteur, arguments.dossier) or []
+
+        print("\n=== COMPARAISON ===")
+        for ligne_sans, ligne_avec in zip(sans, avec):
+            if ligne_sans["texte"] != ligne_avec["texte"]:
+                print(
+                    f"{ligne_sans['index']:2d}. sans : {ligne_sans['texte']}\n"
+                    f"    avec : {ligne_avec['texte']}"
+                )
+        return
+
+    if not arguments.sans_amorce:
+        amorcer(moteur)
 
     if arguments.micro:
         essai_micro(moteur)
     else:
         essai_enregistrements(moteur, arguments.dossier)
+
+
+def amorcer(moteur):
+    """Charge la voix d'Élise pour dire l'amorce en français."""
+    from services.voix.pocket import charger_moteur, synthetiser
+
+    voix = charger_moteur()
+
+    if voix is None:
+        print("[ESSAI] Voix indisponible : pas d'amorce.")
+        return
+
+    moteur.definir_amorce(synthetiser(voix, config.AMORCE_FRANCAIS), voix.frequence)
 
 
 if __name__ == "__main__":

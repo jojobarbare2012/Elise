@@ -10,6 +10,7 @@
 """
 
 import queue
+import re
 import time
 from collections import deque
 from threading import Lock, Thread
@@ -73,6 +74,20 @@ class TextePartiel:
             self._actif = False
 
 
+def texte_apres(resultat, debut_s):
+    """Texte des seuls morceaux (tokens) prononcés après debut_s secondes."""
+    if not resultat.tokens or not resultat.timestamps:
+        return (resultat.text or "").strip()
+
+    morceaux = "".join(
+        morceau
+        for morceau, instant in zip(resultat.tokens, resultat.timestamps)
+        if instant >= debut_s
+    )
+    # Même règle d'espaces qu'onnx-asr : « ▁ » devenu espace en début de mot.
+    return re.sub(r"\A\s|\s\B|(\s)\b", lambda c: " " if c.group(1) else "", morceaux).strip()
+
+
 class STT:
     def __init__(self, modele=None, vad=None):
         """modele et vad : remplacés par des faux dans les tests."""
@@ -99,6 +114,11 @@ class STT:
         # Mesures de la dernière phrase (secondes), pour l'essai.
         self.derniere_mesure = None
 
+        # Amorce en français (voir definir_amorce).
+        self._amorce = None
+        self._fin_amorce_s = 0.0
+        self._modele_horodate = None
+
         if prechauffer:
             # La première transcription est plus lente (0,73 s contre 0,16 s
             # mesuré) : on la fait au démarrage, sur une seconde de silence.
@@ -106,8 +126,37 @@ class STT:
 
         print(f"[STT] Écoute prête en {time.perf_counter() - debut:.1f} s.", flush=True)
 
+    def definir_amorce(self, audio, frequence):
+        """
+        Amorce en français (audio de la voix d'Élise) placée avant les phrases
+        courtes : Parakeet reste en français. Ses mots sont retirés du texte.
+        """
+        from math import gcd
+
+        from scipy.signal import resample_poly
+
+        diviseur = gcd(self.frequence, frequence)
+        audio = resample_poly(
+            np.asarray(audio, dtype=np.float32), self.frequence // diviseur, frequence // diviseur
+        ).astype(np.float32)
+        silence = np.zeros(int(0.3 * self.frequence), dtype=np.float32)
+
+        self._modele_horodate = self.modele.with_timestamps()
+        self._amorce = np.concatenate([audio, silence])
+        # Au milieu du silence : avant, l'amorce ; après, Jonathan.
+        self._fin_amorce_s = (len(audio) + len(silence) / 2) / self.frequence
+
+        texte = self._modele_horodate.recognize(self._amorce, sample_rate=self.frequence).text
+        print(f"[STT] Amorce en français prête ({len(self._amorce) / self.frequence:.1f} s) : {texte!r}", flush=True)
+
     def transcrire(self, audio):
         """Tableau float32 mono à 16 kHz -> texte brut."""
+        if self._amorce is not None and len(audio) / self.frequence <= config.DUREE_MAX_AMORCE_S:
+            resultat = self._modele_horodate.recognize(
+                np.concatenate([self._amorce, audio]), sample_rate=self.frequence
+            )
+            return texte_apres(resultat, self._fin_amorce_s)
+
         return (self.modele.recognize(audio, sample_rate=self.frequence) or "").strip()
 
     def ecouter(self, stop_event=None, interruption=None, sur_texte_partiel=None):
