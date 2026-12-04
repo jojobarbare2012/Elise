@@ -73,7 +73,7 @@ print("[WEB INIT] chargement de la voix", flush=True)
 moteur_voix = charger_moteur_voix()
 
 # Amorce en français pour l'écoute des phrases courtes (dite par la voix).
-if stt.obtenir() is not None and moteur_voix is not None:
+if config.AMORCE_ACTIVE and stt.obtenir() is not None and moteur_voix is not None:
     try:
         from services.voix.pocket import synthetiser
 

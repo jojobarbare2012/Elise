@@ -123,8 +123,16 @@ PRE_ENREGISTREMENT_S = 0.5
 # anglais (« Élise » entendu « It is. », journal du 2026-12-03). Une amorce en
 # français, dite par la voix d'Élise, est placée avant les phrases courtes,
 # puis ses mots sont retirés grâce à l'horodatage.
+# Essai du 2026-12-04 : résultat mitigé (« Élise, mode muet » vide, une
+# phrase abîmée, une améliorée) : désactivée, gardée pour les essais.
+AMORCE_ACTIVE = False
 AMORCE_FRANCAIS = "Bon, je t'écoute."
 DUREE_MAX_AMORCE_S = 4.0
+
+# Piste suivante (à mesurer) : Canary 1B v2, à qui on peut imposer le
+# français, pour les phrases courtes. Essai :
+# python -m services.essai_ecoute --canary
+MODELE_STT_FRANCAIS = "nemo-canary-1b-v2"
 
 # Silence qui marque la fin d'une phrase (1,3 s dans la V0).
 FIN_DE_PHRASE_S = 0.5

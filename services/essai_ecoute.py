@@ -12,6 +12,10 @@ Essai de l'écoute (validation de l'étape 1.3), depuis la racine du projet.
     Ajouter --comparer : chaque essai est fait sans puis avec l'amorce en
     français (voix d'Élise placée avant les phrases courtes).
 
+    python -m services.essai_ecoute --dossier ... --canary
+        Les mêmes enregistrements avec Canary 1B v2, français imposé
+        (téléchargé au premier lancement, plusieurs centaines de Mo).
+
 Les enregistrements restent sur le PC : rien n'est envoyé ni écrit.
 """
 
@@ -186,7 +190,13 @@ def main():
     analyseur.add_argument("--micro", action="store_true", help="essai en direct au micro")
     analyseur.add_argument("--sans-amorce", action="store_true", help="sans l'amorce en français")
     analyseur.add_argument("--comparer", action="store_true", help="sans puis avec l'amorce")
+    analyseur.add_argument("--canary", action="store_true", help="Canary 1B v2, français imposé")
     arguments = analyseur.parse_args()
+
+    if arguments.canary:
+        moteur = stt.STT(modele=CanaryFrancais())
+        essai_enregistrements(moteur, arguments.dossier)
+        return
 
     moteur = stt.STT()
 
@@ -213,6 +223,32 @@ def main():
         essai_micro(moteur)
     else:
         essai_enregistrements(moteur, arguments.dossier)
+
+
+class CanaryFrancais:
+    """Canary 1B v2 avec le français imposé (pas de bascule en anglais)."""
+
+    def __init__(self):
+        import time as horloge
+
+        import onnx_asr
+
+        debut = horloge.perf_counter()
+
+        try:
+            self.modele = onnx_asr.load_model(config.MODELE_STT_FRANCAIS, quantization="int8")
+            version = "int8"
+        except Exception as erreur:
+            print(f"[ESSAI] Pas de version int8 ({erreur!r}), version complète.")
+            self.modele = onnx_asr.load_model(config.MODELE_STT_FRANCAIS)
+            version = "complète"
+
+        print(f"[ESSAI] Canary ({version}) chargé en {horloge.perf_counter() - debut:.1f} s.")
+
+    def recognize(self, audio, sample_rate):
+        return self.modele.recognize(
+            audio, sample_rate=sample_rate, language="fr", target_language="fr", pnc=True
+        )
 
 
 def amorcer(moteur):
