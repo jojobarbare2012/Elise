@@ -203,14 +203,16 @@ champMessage.addEventListener("keydown", function (e) {
     }
 });
 
-async function mettreAJourEtat() {
-    const reponse = await fetch("/etat");
-    const donnees = await reponse.json();
+// États envoyés par le serveur à chaque changement (événement « etat »),
+// et relus toutes les 2 s au cas où la connexion aurait sauté.
+function afficherEtat(donnees) {
     if (donnees.etat in textesEtat){
         let texte = textesEtat[donnees.etat];
 
         // Conversation ouverte : plus besoin de dire « Élise ».
-        if (donnees.etat === "IDLE" && donnees.conversation) {
+        if (donnees.etat === "IDLE" && donnees.muet) {
+            texte = "Muet";
+        } else if (donnees.etat === "IDLE" && donnees.conversation) {
             texte = "En conversation";
         } else if (donnees.etat === "IDLE" && !donnees.ecoute) {
             texte = "Écoute en pause";
@@ -222,7 +224,33 @@ async function mettreAJourEtat() {
     if (donnees.ecoute !== vocalActif) {
         afficherBoutonVocal(donnees.ecoute);
     }
+
+    afficherBoutonMuet(donnees.muet);
 }
+
+async function mettreAJourEtat() {
+    const reponse = await fetch("/etat");
+    afficherEtat(await reponse.json());
+}
+
+let muetActif = false;
+const boutonMuet = document.getElementById("muet");
+
+function afficherBoutonMuet(actif) {
+    muetActif = Boolean(actif);
+    boutonMuet.textContent = muetActif ? "Rendre la voix" : "Mode muet";
+}
+
+boutonMuet.addEventListener("click", async () => {
+    const route = muetActif ? "/voix/muet/desactiver" : "/voix/muet/activer";
+
+    try {
+        const reponse = await fetch(route, { method: "POST" });
+        afficherBoutonMuet((await reponse.json()).muet);
+    } catch (erreur) {
+        console.error("Erreur mode muet :", erreur);
+    }
+});
 
 function afficherBoutonVocal(actif) {
     vocalActif = actif;
@@ -326,6 +354,11 @@ socket.addEventListener("message", (event) => {
     }
     if (donnees.type === "calendrier_modifie") {
         chargerEvenements();
+        return;
+    }
+
+    if (donnees.type === "etat") {
+        afficherEtat(donnees);
         return;
     }
 
@@ -842,4 +875,4 @@ renderCalendar();
 chargerEvenements();
 
 mettreAJourEtat();
-setInterval(mettreAJourEtat, 300);
+setInterval(mettreAJourEtat, 2000);

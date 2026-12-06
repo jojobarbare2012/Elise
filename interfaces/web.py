@@ -202,13 +202,18 @@ def recevoir_message_stream(donnees: MessageUtilisateur):
     )
 
 
-@app.get("/etat")
-def obtenir_etat():
+def etat_complet():
     return {
         "etat": assistant.etat.obtenir(),
         "conversation": dialogue is not None and dialogue.conversation_ouverte,
         "ecoute": dialogue is not None and dialogue.ecoute_active(),
+        "muet": dialogue is not None and dialogue.muet,
     }
+
+
+@app.get("/etat")
+def obtenir_etat():
+    return etat_complet()
 
 
 @app.get("/calendrier/evenements")
@@ -342,6 +347,38 @@ else:
     print("[WEB INIT] Pas d'écoute : la reconnaissance vocale n'a pas démarré.", flush=True)
 
 
+# États envoyés à l'interface à chaque changement (D126).
+def envoyer_etat():
+    envoyer_evenement_websocket({"type": "etat", **etat_complet()})
+
+
+assistant.etat.abonner(envoyer_etat)
+dialogue.sur_changement = envoyer_etat
+
+
+# Première réponse plus rapide (étape 1.5) : cache du prompt et mémoire
+# préparés en arrière-plan, sans retarder l'ouverture de l'interface.
+def prechauffer():
+    if config.PRECHAUFFER_CACHE:
+        assistant.couche.prechauffer()
+
+    if config.PRECHARGER_MEMOIRE:
+        try:
+            debut = time.perf_counter()
+            from core.memoire import generer_embedding
+
+            generer_embedding("Préchauffage de la mémoire.")
+            print(f"[MEMOIRE] bge-m3 préchargé en {time.perf_counter() - debut:.1f} s.", flush=True)
+        except Exception as erreur:
+            print("[MEMOIRE] Préchargement impossible :", repr(erreur), flush=True)
+
+
+Thread(target=prechauffer, daemon=True).start()
+
+if config.GARDER_CACHE_CHAUD:
+    Thread(target=assistant.couche.garder_chaud, daemon=True).start()
+
+
 @app.get("/budget")
 def route_budget():
     return assistant.couche.etat_budget()
@@ -377,6 +414,19 @@ def desactive_vocal():
     return {
         "vocal_actif": False
     }
+
+@app.post("/voix/muet/activer")
+def activer_muet():
+    """Bouton « Mode muet » : Élise se tait, écoute et répond à l'écran."""
+    dialogue.activer_muet()
+
+    return {"muet": True}
+
+@app.post("/voix/muet/desactiver")
+def desactiver_muet():
+    dialogue.desactiver_muet()
+
+    return {"muet": False}
 
 @app.post("/voix/couper")
 def couper_voix():
