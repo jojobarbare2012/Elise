@@ -492,6 +492,46 @@ class TestAnnulation(AvecCouche):
         self.assertFalse(self.repondre().annulee)
 
 
+class TestCacheChaud(AvecCouche):
+    def test_prechauffage(self):
+        appels = []
+
+        class FauxAvecCache(FauxFournisseur):
+            def prechauffer(self, systeme, outils):
+                appels.append((systeme, outils))
+                return {"cache_creation_input_tokens": 1_000_000}
+
+        self.couche.fournisseurs["conversation"] = FauxAvecCache(payant=True, nom="claude-haiku-5-5")
+
+        self.assertTrue(self.couche.prechauffer())
+        self.assertEqual(appels[0][0], "SYSTÈME")
+        self.assertEqual(appels[0][1], self.couche.outils_anthropic)
+        self.assertAlmostEqual(self.compteur.etat()["depense_euros"], 0.125 * config.EUROS_PAR_DOLLAR)
+
+    def test_pas_de_prechauffage_sans_api(self):
+        self.assertFalse(self.couche.prechauffer())
+
+    def test_quand_rafraichir(self):
+        self.couche.dernier_appel_api = 1000.0
+        self.couche.derniere_activite = 1000.0
+
+        self.assertFalse(self.couche.doit_rafraichir_cache(1000.0 + 100))
+        self.assertTrue(self.couche.doit_rafraichir_cache(1000.0 + 270))
+        # Plus servi depuis plus de deux heures : on laisse expirer.
+        self.assertFalse(self.couche.doit_rafraichir_cache(1000.0 + 3 * 3600))
+
+    def test_nuit_et_muet_dans_le_contexte(self):
+        self.couche.horloge = lambda: datetime(2026, 12, 1, 23, 30)
+        self.couche.mode_muet = True
+        self.conversation.tours.append(tour_texte("Oui."))
+
+        self.repondre()
+
+        contexte = self.conversation.requetes[0]["contexte"]
+        self.assertIn("Il fait nuit", contexte)
+        self.assertIn("Mode muet actif", contexte)
+
+
 class TestSecours(AvecCouche):
     def test_api_injoignable(self):
         self.conversation.tours += [ErreurModeleIndisponible("APIConnectionError"), tour_texte("OK.")]

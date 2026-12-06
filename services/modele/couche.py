@@ -28,6 +28,7 @@ from .communs import ErreurModeleIndisponible
 from .ollama_local import FournisseurOllama
 from .outils import pour_anthropic, pour_ollama, valider_arguments
 from .prompt import contexte_du_moment, lire_prompt
+from core.moment import est_nuit
 
 
 MAX_TOURS_OUTILS = 5
@@ -157,6 +158,68 @@ class CoucheModele:
         self._annulation = Event()
         self._fournisseur_courant = None
 
+        # Mode muet (posé par le dialogue) : dit au modèle dans le contexte.
+        self.mode_muet = False
+
+        # Pour garder le cache chaud (time.monotonic()).
+        self.dernier_appel_api = None
+        self.derniere_activite = time.monotonic()
+
+    # ------------------------------------------------------------
+    # Cache du prompt : préchauffage et cache gardé chaud
+    # ------------------------------------------------------------
+
+    def prechauffer(self):
+        """Écrit le cache du prompt de la conversation (au démarrage)."""
+        fournisseur = self.fournisseurs["conversation"]
+
+        if not hasattr(fournisseur, "prechauffer") or self.compteur.plafond_atteint():
+            return False
+
+        debut = time.perf_counter()
+
+        try:
+            usage = fournisseur.prechauffer(self.prompt.systeme, self.outils_anthropic)
+
+        except Exception as erreur:
+            cause = "aucune clé API" if isinstance(erreur, TypeError) else type(erreur).__name__
+            print(f"[MODELE] Préchauffage impossible : {cause}", flush=True)
+            return False
+
+        self.dernier_appel_api = time.monotonic()
+        cout, _ = self.compteur.ajouter(fournisseur.nom(), usage)
+
+        print(
+            f"[MODELE] Cache préchauffé en {time.perf_counter() - debut:.2f} s "
+            f"(écrit : {usage.get('cache_creation_input_tokens') or 0}, "
+            f"relu : {usage.get('cache_read_input_tokens') or 0} tokens, {cout:.5f} $)",
+            flush=True
+        )
+        return True
+
+    def doit_rafraichir_cache(self, maintenant=None):
+        """Le cache expire après 5 min : on le rafraîchit juste avant, si Élise sert."""
+        if not config.GARDER_CACHE_CHAUD or self.dernier_appel_api is None:
+            return False
+
+        maintenant = maintenant if maintenant is not None else time.monotonic()
+
+        return (
+            maintenant - self.dernier_appel_api >= config.INTERVALLE_CACHE_CHAUD_S
+            and maintenant - self.derniere_activite <= config.CACHE_CHAUD_APRES_ACTIVITE_S
+        )
+
+    def garder_chaud(self, periode=30):
+        """Boucle (fil à part) : rafraîchit le cache tant qu'Élise sert."""
+        while True:
+            time.sleep(periode)
+
+            try:
+                if self.doit_rafraichir_cache():
+                    self.prechauffer()
+            except Exception as erreur:
+                print(f"[MODELE] Cache chaud : {erreur!r}", flush=True)
+
     def nouvelle_reponse(self):
         """Oublie une annulation arrivée trop tard pour la réponse précédente."""
         self._annulation.clear()
@@ -225,7 +288,9 @@ class CoucheModele:
         if contexte_memoire:
             message_envoye = message + "\n\n" + contexte_memoire
 
-        contexte = contexte_du_moment(self.horloge())
+        maintenant = self.horloge()
+        contexte = contexte_du_moment(maintenant, muet=self.mode_muet, nuit=est_nuit(maintenant))
+        self.derniere_activite = time.monotonic()
         deroulement = Deroulement(self, sur_texte, sur_fin_appel)
         deroulement.entrees.append({"role": "user", "content": message})
 
@@ -527,6 +592,7 @@ class Deroulement:
         if not fournisseur.payant or not tour.usage:
             return
 
+        self.couche.dernier_appel_api = time.monotonic()
         self.cache_lu += tour.usage.get("cache_read_input_tokens") or 0
         cout, alerte = self.couche.compteur.ajouter(tour.modele, tour.usage)
         self.cout += cout

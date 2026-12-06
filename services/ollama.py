@@ -98,6 +98,31 @@ def charger_modele(
         return False
 
 
+def decharger_embedding(modele=None):
+    """bge-m3 gardé chargé pendant qu'Élise tourne : libéré à la fermeture."""
+    donnees = json.dumps({
+        "model": modele or config.MODELE_EMBEDDING,
+        "input": "",
+        "keep_alive": 0,
+    }).encode("utf-8")
+
+    requete = urllib.request.Request(
+        f"{URL_OLLAMA}/api/embed",
+        data=donnees,
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(requete, timeout=30) as reponse:
+            reponse.read()
+        return True
+
+    except Exception as erreur:
+        print("[OLLAMA] Erreur déchargement embedding :", repr(erreur), flush=True)
+        return False
+
+
 def decharger_modele(
     modele=MODELE_PRINCIPAL
 ):

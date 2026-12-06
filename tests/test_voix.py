@@ -217,9 +217,10 @@ class FauxMoteur:
         self.textes = []
         self.arrets = []
 
-    def generer(self, texte, arret):
+    def generer(self, texte, arret, nuit=False):
         self.textes.append(texte)
         self.arrets.append(arret)
+        self.nuits = getattr(self, "nuits", []) + [nuit]
 
         for _ in range(self.morceaux_par_phrase):
             if arret.is_set():
@@ -303,6 +304,18 @@ class TestGestionnaire(unittest.TestCase):
         self.gestionnaire.envoyer("Nouvelle réponse.")
         self.assertTrue(attendre(lambda: self.moteur.textes == ["Nouvelle réponse."]))
 
+    def test_voix_de_nuit_plus_basse(self):
+        recus = []
+        self.lecteur.ajouter = lambda audio: recus.append(float(audio.max()))
+        self.gestionnaire.est_nuit = lambda: True
+
+        self.gestionnaire.envoyer("Bonne nuit.")
+
+        self.assertTrue(attendre(lambda: len(recus) == self.moteur.morceaux_par_phrase))
+        self.assertEqual(self.moteur.nuits, [True])
+        import config
+        self.assertTrue(all(abs(valeur - config.VOLUME_NUIT) < 1e-6 for valeur in recus))
+
     def test_sans_moteur(self):
         gestionnaire = tts.GestionnaireTTS()
 
@@ -314,3 +327,15 @@ class TestGestionnaire(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNuit(unittest.TestCase):
+    def test_heures_de_nuit(self):
+        from datetime import datetime
+
+        from core.moment import est_nuit
+
+        self.assertTrue(est_nuit(datetime(2026, 12, 6, 23, 30)))
+        self.assertTrue(est_nuit(datetime(2026, 12, 6, 3, 0)))
+        self.assertFalse(est_nuit(datetime(2026, 12, 6, 7, 0)))
+        self.assertFalse(est_nuit(datetime(2026, 12, 6, 18, 0)))

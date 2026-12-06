@@ -36,7 +36,7 @@ PREFIXE_REQUETE = ""
 # Petit (~700 Mo) : on le garde chargé pendant une conversation pour
 # éviter ~2 s de rechargement à chaque message.
 # Ollama le décharge seul après ce délai sans appel.
-DUREE_MAINTIEN_EMBEDDING = "5m"
+DUREE_MAINTIEN_EMBEDDING = -1 if config.PRECHARGER_MEMOIRE else "5m"
 
 PROMPT_ANALYSE_MEMOIRE = """
 Tu lis un message de Jonathan et tu extrais les informations sur lui

@@ -15,6 +15,7 @@ from queue import Empty, Queue
 from threading import Thread, Event, Lock
 
 import config
+from core.moment import est_nuit
 from services.voix.normalisation import normaliser_pour_la_voix
 
 
@@ -86,9 +87,11 @@ class GestionnaireTTS:
 
     PERIODE_VEILLE_S = 0.02
 
-    def __init__(self, moteur=None, lecteur=None):
+    def __init__(self, moteur=None, lecteur=None, horloge=None):
         self.moteur = moteur
         self.lecteur = lecteur
+        # Pour la voix de nuit (remplaçable dans les tests).
+        self.est_nuit = horloge or (lambda: est_nuit())
 
         self.file_phrases = Queue()
         self._verrou = Lock()
@@ -141,7 +144,7 @@ class GestionnaireTTS:
             if self._debut_attente is None:
                 self._debut_attente = time.perf_counter()
 
-            self.file_phrases.put((self._generation, texte))
+            self.file_phrases.put((self._generation, texte, self.est_nuit()))
 
     def nouvelle_reponse(self):
         """À appeler avant une nouvelle réponse : la voix reparle après une coupure."""
@@ -187,8 +190,9 @@ class GestionnaireTTS:
 
     def _worker_generation(self):
         while True:
-            generation, texte = self.file_phrases.get()
+            generation, texte, nuit = self.file_phrases.get()
             arret = Event()
+            volume = config.VOLUME_NUIT if nuit else 1.0
 
             with self._verrou:
                 if generation != self._generation:
@@ -197,12 +201,12 @@ class GestionnaireTTS:
                 self._arret_courant = arret
 
             try:
-                for morceau in self.moteur.generer(texte, arret):
+                for morceau in self.moteur.generer(texte, arret, nuit=nuit):
                     with self._verrou:
                         if generation != self._generation:
                             break
 
-                        self.lecteur.ajouter(morceau)
+                        self.lecteur.ajouter(morceau * volume if volume != 1.0 else morceau)
 
             except Exception as erreur:
                 print("[TTS] Erreur de synthèse :", repr(erreur), flush=True)

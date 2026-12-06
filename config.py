@@ -159,7 +159,10 @@ INTERVALLE_TEXTE_PARTIEL_S = 1.0
 # « Élise, » non compté). 0,75 : « mode nuit » et « top » passent, mais pas
 # « menu » ni « bonne nuit », trop éloignés pour ne pas risquer de faux
 # déclenchements (mesuré sur les erreurs de la phase 0).
-COMMANDES_COURTES = ("mode muet", "stop", "merci, c'est bon")
+COMMANDES_COURTES = (
+    "mode muet", "stop", "merci, c'est bon",
+    "mute", "silence", "tais-toi", "reviens", "tu peux parler",
+)
 MOTS_MAX_COMMANDE = 4
 SEUIL_COMMANDE = 0.75
 
@@ -210,6 +213,48 @@ COMMANDES_FERMETURE = ("merci, c'est bon",)
 # à ajuster à l'usage). Se teste au casque : sans suppression d'écho, des
 # haut-parleurs feraient entendre sa propre voix à Élise.
 SEUIL_INTERRUPTION_S = 0.3
+
+
+# ------------------------------------------------------------
+# Finitions (étape 1.5)
+# ------------------------------------------------------------
+
+# Phrase d'attente (D61, D130) : si aucun texte du modèle n'arrive au bout de
+# ce délai, Élise dit une de ces phrases (jamais deux fois la même de suite).
+# Pour Sonnet (« réfléchis bien »), elle la dit tout de suite.
+DELAI_PHRASE_ATTENTE_S = 1.0
+PHRASES_ATTENTE = (
+    "Je regarde.",
+    "Deux secondes.",
+    "Je vérifie.",
+    "Laisse-moi réfléchir.",
+)
+
+# Mode muet (D14) : Élise se tait, continue d'écouter et répond à l'écran.
+# « mode muet » est mal transcrit par tous les moteurs ; « Mute » (journée
+# type, chapitre 01) passe. Formules choisies par Jonathan le 2026-12-06.
+COMMANDES_MUET = ("mute", "silence", "tais-toi")
+COMMANDES_REPRISE = ("reviens", "tu peux parler")
+
+# Voix de nuit (D39, D133) : entre ces heures, volume réduit, débit normal
+# (sans l'accélération du jour) et réponses brèves. Vrai chuchotement reporté.
+HEURE_DEBUT_NUIT = 22
+HEURE_FIN_NUIT = 7
+VOLUME_NUIT = 0.5
+VITESSE_VOIX_NUIT = 1.0
+
+# Première réponse plus rapide (choix de Jonathan le 2026-12-06) :
+# - cache du prompt écrit au démarrage (requête sans réponse, moins d'un
+#   dixième de centime) ;
+# - puis gardé chaud toutes les 4 min 30 (il expire après 5 min) tant
+#   qu'Élise a servi dans les deux dernières heures : ~0,0001 $ par rappel ;
+# - mémoire (bge-m3) chargée au démarrage et gardée : ~1 Go de VRAM tant
+#   qu'Élise tourne.
+PRECHAUFFER_CACHE = True
+GARDER_CACHE_CHAUD = True
+INTERVALLE_CACHE_CHAUD_S = 270
+CACHE_CHAUD_APRES_ACTIVITE_S = 2 * 3600
+PRECHARGER_MEMOIRE = True
 
 
 # ------------------------------------------------------------

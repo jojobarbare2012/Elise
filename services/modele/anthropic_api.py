@@ -218,6 +218,30 @@ class FournisseurAnthropic:
 
         return client.messages.stream(**parametres)
 
+    def prechauffer(self, systeme, outils):
+        """
+        Écrit (ou rafraîchit) le cache du prompt système et des outils, sans
+        réponse : max_tokens à 0, mêmes réglages que les vraies requêtes,
+        point de cache sur le système seulement. Renvoie l'usage.
+        """
+        client = self._client or obtenir_client()
+
+        reponse = client.messages.create(
+            model=self.modele,
+            max_tokens=0,
+            system=[{
+                "type": "text",
+                "text": systeme,
+                "cache_control": {"type": "ephemeral"},
+            }],
+            tools=outils,
+            messages=[{"role": "user", "content": "Préchauffage."}],
+            thinking={"type": "adaptive"},
+            output_config={"effort": self.effort},
+        )
+
+        return reponse.usage.model_dump()
+
     def interrompre(self):
         """Ferme le flux en cours (appelé depuis un autre fil, à l'annulation)."""
         flux = self._flux_courant

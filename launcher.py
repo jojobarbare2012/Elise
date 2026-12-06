@@ -262,8 +262,9 @@ finally:
 
     arreter_processus(processus_web, "serveur web")
     arreter_port_web()
-    # Libère la mémoire graphique si le secours a servi.
+    # Libère la mémoire graphique : secours (s'il a servi) et mémoire.
     ollama.decharger_modele()
+    ollama.decharger_embedding()
 
     if os.path.exists(FICHIER_SHUTDOWN):
         os.remove(FICHIER_SHUTDOWN)
