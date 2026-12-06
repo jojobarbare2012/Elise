@@ -7,6 +7,7 @@ import re
 import time
 
 import config
+from core.journal import apercu
 
 CHEMIN_BDD = config.CHEMIN_MEMOIRE
 TYPES_SOUVENIRS = [
@@ -698,7 +699,7 @@ def analyser_message_pour_memoire(message, contexte=None):
     contenu = reponse.message.content
     print(
         "[MEMOIRE] Analyse brute :",
-        contenu,
+        apercu(contenu),
         flush=True
     )
 
@@ -706,7 +707,7 @@ def analyser_message_pour_memoire(message, contexte=None):
 
     print(
         "[MEMOIRE] Analyse parsée :",
-        analyse,
+        apercu(analyse),
         flush=True
     )
     if analyse is not None and valider_analyse_memoire(analyse):
@@ -755,7 +756,7 @@ def analyser_message_pour_memoire(message, contexte=None):
 
     print(
         "[MEMOIRE] Analyse invalide après seconde tentative :",
-        reponse_correction.message.content
+        apercu(reponse_correction.message.content)
     )
 
     return {
@@ -1012,7 +1013,7 @@ def convertir_reponse_relations(contenu, candidats):
 
         print(
             f"[RELATION] [{identifiant}] {element.get('relation')} "
-            f"— {element.get('raison')}",
+            f"— {apercu(element.get('raison'))}",
             flush=True
         )
 
@@ -1064,7 +1065,7 @@ def analyser_relation_souvenir(nouveau_souvenir, candidats):
     )
     print(
         "[RELATION] réponse brute :",
-        reponse.message.content,
+        apercu(reponse.message.content),
         flush=True
     )
     analyse = convertir_reponse_relations(
@@ -1073,7 +1074,7 @@ def analyser_relation_souvenir(nouveau_souvenir, candidats):
     )
     print(
         "[RELATION] analyse convertie :",
-        analyse,
+        apercu(analyse),
         flush=True
     )
 
@@ -1155,7 +1156,7 @@ def traiter_nouveau_souvenir(nouveau_souvenir):
 
     print(
         "[MEMOIRE] Nouveau souvenir :",
-        nouveau_souvenir
+        apercu(nouveau_souvenir)
     )
 
     candidats = trouver_candidats_conflit(
@@ -1166,7 +1167,7 @@ def traiter_nouveau_souvenir(nouveau_souvenir):
         "[MEMOIRE] Candidats conflit :",
         [
             (
-                candidat["souvenir"]["contenu"],
+                apercu(candidat["souvenir"]["contenu"]),
                 round(candidat["score"], 3)
             )
             for candidat in candidats

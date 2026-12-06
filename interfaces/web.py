@@ -258,15 +258,19 @@ def envoyer_evenement_websocket(evenement):
     with verrou_websockets:
         clients = list(websockets_actifs)
 
-    print(
-        "[WS] tentative envoi :",
-        evenement.get("type"),
-        "| clients connectés :",
-        len(clients),
-        "| boucle asyncio :",
-        boucle_asyncio is not None,
-        flush=True
-    )
+    # Une ligne par morceau de réponse noyait le journal : seulement en
+    # mode détaillé. Les erreurs d'envoi restent toujours affichées.
+    if config.JOURNAUX_DETAILLES:
+        print(
+            "[WS] tentative envoi :",
+            evenement.get("type"),
+            "| clients connectés :",
+            len(clients),
+            "| boucle asyncio :",
+            boucle_asyncio is not None,
+            flush=True
+        )
+
     if not clients or boucle_asyncio is None:
         return
 
@@ -279,7 +283,6 @@ def envoyer_evenement_websocket(evenement):
         def verifier_envoi(futur, client=client):
             try:
                 futur.result()
-                print("[WS] événement envoyé avec succès", flush=True)
             except Exception as erreur:
                 print("[WS] ERREUR ENVOI :", repr(erreur), flush=True)
 

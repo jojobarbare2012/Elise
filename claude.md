@@ -222,9 +222,10 @@ Repères techniques utiles :
   haut-parleurs, Élise s'entend et se coupe elle-même.
 - Une réponse coupée n'est pas comptée dans le budget (l'API ne renvoie pas
   les tokens d'un flux interrompu) : légère sous-estimation.
-- Journaux : le cœur, le serveur et la reconnaissance vocale n'affichent plus le
-  contenu des échanges (`config.JOURNAUX_DETAILLES`), mais `core/memoire.py`
-  affiche encore les souvenirs analysés (à traiter en phase 2).
+- Journaux : plus aucun module n'affiche le contenu des échanges ni des
+  souvenirs, sauf en mode détaillé (`JOURNAUX_DETAILLES`, à activer dans
+  `config_local.py`). Seule exception voulue : `python -m core.memoire`, lancé
+  à la main, liste les souvenirs.
 - La mémoire (extraction, recherche) appelle Ollama directement, hors de la
   couche du modèle : voulu, elle doit rester locale. Sans Ollama, la recherche
   est sautée (socle seul) et l'extraction échoue sans bloquer la réponse.
@@ -241,8 +242,8 @@ Repères techniques utiles :
   l'étape 1.0) ; CSP Tauri désactivée.
 - L'adresse du serveur est écrite en dur dans `interfaces/static/loading.html`
   (à garder identique à `config.py`).
-- Le lanceur réutilise un serveur déjà actif sur le port 8000 : après une mise
-  à jour, un ancien serveur resté ouvert continue de tourner avec l'ancien code.
+- Le lanceur arrête un ancien serveur resté actif sur le port 8000 avant d'en
+  démarrer un neuf (sinon l'ancien code tournait après une mise à jour).
 - Versions figées dans `constraints.txt` (pip freeze du PC, 2026-12-03) depuis
   que PyAV 19 a cassé Whisper (retiré depuis). Toute nouvelle dépendance doit y être ajoutée
   avec la version testée.
