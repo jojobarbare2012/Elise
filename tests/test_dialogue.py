@@ -267,6 +267,89 @@ class TestSecondAvis(AvecDialogue):
         self.assertEqual(self.appels_second_avis, [])
 
 
+class TestPhraseAttente(AvecDialogue):
+    def setUp(self):
+        super().setUp()
+        remplacement = mock.patch.object(module_dialogue.config, "DELAI_PHRASE_ATTENTE_S", 0.05)
+        remplacement.start()
+        self.addCleanup(remplacement.stop)
+
+    def test_dite_si_le_modele_tarde(self):
+        self.assistant.bloquer = True
+        self.dire("Élise, combien font 15 % de 240 ?")
+
+        self.assertTrue(attendre(lambda: len(self.dits) == 1))
+        self.assertIn(self.dits[0], module_dialogue.config.PHRASES_ATTENTE)
+
+        self.assistant.annuler()
+        self.attendre_reponse(1)
+
+    def test_pas_dite_si_le_texte_arrive_vite(self):
+        self.dire("Élise, bonjour.")
+        self.attendre_reponse(1)
+        time.sleep(0.1)
+
+        self.assertEqual(self.dits, ["Réponse à : Élise, bonjour."])
+
+    def test_jamais_deux_fois_la_meme(self):
+        self.assistant.bloquer = True
+
+        attente = module_dialogue.config.PHRASES_ATTENTE
+
+        def dites():
+            return [phrase for phrase in self.dits if phrase in attente]
+
+        for numero in range(1, 5):
+            self.assertTrue(attendre(lambda: not self.assistant.reponse_en_cours()))
+            self.assistant._coupee.clear()
+            self.dire("Élise, réfléchis bien à ça.")
+            self.assertTrue(attendre(lambda: len(dites()) == numero))
+            # La réponse doit avoir commencé avant d'être relâchée.
+            self.assertTrue(attendre(lambda: len(self.assistant.messages) == numero))
+            self.assistant._coupee.set()
+
+        phrases = dites()
+
+        self.assertTrue(all(a != b for a, b in zip(phrases, phrases[1:])))
+
+
+class TestMuet(AvecDialogue):
+    def test_entrer_et_sortir(self):
+        changements = []
+        self.dialogue.sur_changement = lambda: changements.append(self.dialogue.muet)
+
+        self.dire("Élise, mute.")
+
+        self.assertTrue(self.dialogue.muet)
+        self.assertEqual(self.tts.coupures, 1)
+        self.assertIn({"type": "muet", "actif": True}, self.evenements)
+
+        # En muet : elle répond à l'écran, sans voix.
+        self.dire("Quelle heure est-il ?")
+        self.attendre_reponse(1)
+        self.assertEqual(self.dits, [])
+
+        self.dire("Élise, reviens.")
+        self.assertFalse(self.dialogue.muet)
+        self.assertIn(True, changements)
+        self.assertEqual(changements[-1], False)
+
+        self.dire("Et demain ?")
+        self.attendre_reponse(2)
+        self.assertEqual(self.dits, ["Réponse à : Et demain ?"])
+
+    def test_autres_formules(self):
+        for formule in ("Élise, silence.", "Élise, tais-toi."):
+            self.dialogue.desactiver_muet()
+            self.dire(formule)
+            self.assertTrue(self.dialogue.muet, formule)
+
+    def test_reviens_hors_muet_est_une_phrase_normale(self):
+        self.dire("Élise, reviens.")
+        self.attendre_reponse(1)
+        self.assertEqual(self.assistant.messages, ["Élise, reviens."])
+
+
 class TestInterruption(AvecDialogue):
     def test_couper_elise_qui_parle(self):
         self.assistant.bloquer = True

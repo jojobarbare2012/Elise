@@ -10,18 +10,22 @@ et décide quoi en faire.
 - Si Jonathan parle pendant qu'Élise parle ou réfléchit, elle se tait et la
   réponse s'arrête ; sa phrase est ensuite traitée normalement.
 - Les questions de la mémoire sont lues quand Élise est libre.
+- Étape 1.5 : phrase d'attente si le modèle tarde (D61), mode muet (D14) :
+  « Élise, mute » / « Élise, reviens », réponses à l'écran seulement.
 
 Les réponses tournent dans un fil à part : l'écoute continue pendant ce temps.
 """
 
+import random
 import re
 import time
 import unicodedata
 from difflib import SequenceMatcher
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 
 import config
 from services.correction_stt import reconnaitre_commande
+from services.modele.couche import choisir_niveau
 
 
 def _mots(texte):
@@ -104,6 +108,11 @@ class Dialogue:
         self.horloge = horloge
 
         self.ecoute = None
+        self.muet = False
+        # Prévenu à chaque changement visible (conversation, muet).
+        self.sur_changement = None
+        self._derniere_phrase_attente = None
+        self._coupures = 0
         self.conversation_ouverte = False
         self._fin_fenetre = None
         self._jonathan_parle = False
@@ -131,6 +140,7 @@ class Dialogue:
         if not deja:
             print("[DIALOGUE] Conversation ouverte.", flush=True)
             self.envoyer_evenement({"type": "conversation", "ouverte": True})
+            self._signaler()
 
     def fermer(self, raison):
         with self._verrou:
@@ -141,6 +151,45 @@ class Dialogue:
         if not deja_fermee:
             print(f"[DIALOGUE] Conversation fermée ({raison}).", flush=True)
             self.envoyer_evenement({"type": "conversation", "ouverte": False})
+            self._signaler()
+
+    def _signaler(self):
+        if self.sur_changement:
+            try:
+                self.sur_changement()
+            except Exception as erreur:
+                print("[DIALOGUE] Erreur de signalement :", repr(erreur), flush=True)
+
+    # ------------------------------------------------------------
+    # Mode muet (D14)
+    # ------------------------------------------------------------
+
+    def activer_muet(self):
+        """Élise se tait, continue d'écouter, répond à l'écran."""
+        self.muet = True
+        self.tts.interrompre()
+        self._regler_couche_muette(True)
+        print("[DIALOGUE] Mode muet.", flush=True)
+        self.envoyer_evenement({"type": "muet", "actif": True})
+        self._signaler()
+
+    def desactiver_muet(self):
+        self.muet = False
+        self._regler_couche_muette(False)
+        print("[DIALOGUE] Fin du mode muet.", flush=True)
+        self.envoyer_evenement({"type": "muet", "actif": False})
+        self._signaler()
+
+    def _regler_couche_muette(self, actif):
+        couche = getattr(self.assistant, "couche", None)
+
+        if couche is not None:
+            couche.mode_muet = actif
+
+    def _dire(self, phrase):
+        """Vers la voix, sauf en mode muet (le texte reste à l'écran)."""
+        if not self.muet:
+            self.envoyer_au_tts(phrase)
 
     # ------------------------------------------------------------
     # Événements de l'écoute
@@ -188,6 +237,22 @@ class Dialogue:
             self._retour_au_repos()
             return
 
+        commande = reconnaitre_commande(texte)
+
+        if commande in config.COMMANDES_MUET:
+            self.envoyer_evenement({"type": "transcription_ignoree"})
+            self.activer_muet()
+            self._ouvrir()
+            self._retour_au_repos()
+            return
+
+        if commande in config.COMMANDES_REPRISE and self.muet:
+            self.envoyer_evenement({"type": "transcription_ignoree"})
+            self.desactiver_muet()
+            self._ouvrir()
+            self._retour_au_repos()
+            return
+
         if est_fermeture(texte):
             self.envoyer_evenement({"type": "transcription_ignoree"})
             self.fermer("merci, c'est bon")
@@ -231,6 +296,7 @@ class Dialogue:
     # ------------------------------------------------------------
 
     def interrompre(self, instant_debut_parole=None):
+        self._coupures += 1
         self.tts.interrompre()
         # Hors du fil d'écoute : fermer la connexion au modèle peut attendre
         # un moment, et l'écoute ne doit jamais rester bloquée.
@@ -256,12 +322,26 @@ class Dialogue:
                 precedent.join(timeout=15)
 
             self.tts.nouvelle_reponse()
+            texte_recu = Event()
+            finie = Event()
+
+            def flux(morceau):
+                texte_recu.set()
+
+                if self.callback_stream:
+                    self.callback_stream(morceau)
+
+            def dire(phrase):
+                texte_recu.set()
+                self._dire(phrase)
+
+            self._lancer_phrase_attente(texte, texte_recu, finie)
 
             try:
                 self.assistant.repondre(
                     texte,
-                    callback=self.envoyer_au_tts,
-                    callback_stream=self.callback_stream,
+                    callback=dire,
+                    callback_stream=flux,
                     callback_confirmation=self.callback_confirmation,
                     source="vocal",
                 )
@@ -274,8 +354,37 @@ class Dialogue:
 
                 self.assistant.etat.changer("IDLE")
 
+            finally:
+                finie.set()
+
         self._fil_reponse = Thread(target=travail, daemon=True)
         self._fil_reponse.start()
+
+    def _lancer_phrase_attente(self, message, texte_recu, finie):
+        """
+        Si le modèle n'a rien écrit au bout de config.DELAI_PHRASE_ATTENTE_S
+        (tout de suite pour Sonnet), Élise dit une phrase d'attente (D61).
+        """
+        if self.muet or not config.PHRASES_ATTENTE:
+            return
+
+        delai = 0.0 if choisir_niveau(message) == "complexe" else config.DELAI_PHRASE_ATTENTE_S
+        coupures = self._coupures
+
+        def attendre():
+            if texte_recu.wait(delai):
+                return
+
+            if self.muet or self._coupures != coupures or finie.is_set():
+                return
+
+            choix = [p for p in config.PHRASES_ATTENTE if p != self._derniere_phrase_attente]
+            phrase = random.choice(choix or config.PHRASES_ATTENTE)
+            self._derniere_phrase_attente = phrase
+            print(f"[DIALOGUE] Phrase d'attente après {delai:.1f} s.", flush=True)
+            self.envoyer_au_tts(phrase)
+
+        Thread(target=attendre, daemon=True).start()
 
     def lire_confirmation(self):
         """Question de la mémoire, lue quand Élise est libre."""
@@ -287,9 +396,14 @@ class Dialogue:
         if texte is None:
             return
 
-        print("[DIALOGUE] Lecture d'une question de la mémoire.", flush=True)
         # Jonathan peut répondre « oui » sans dire « Élise ».
         self._ouvrir()
+
+        if self.muet:
+            # La question est déjà à l'écran.
+            return
+
+        print("[DIALOGUE] Lecture d'une question de la mémoire.", flush=True)
         self.tts.nouvelle_reponse()
 
         for phrase in self.decouper(texte):
