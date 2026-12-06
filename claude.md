@@ -117,14 +117,19 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   entend de l'anglais), fenêtre de 30 s, « merci, c'est bon », interruption à
   300 ms avec fondu de 120 ms. Transcription jugée « très moyenne parfois » par
   Jonathan (micro d'entrée de gamme soupçonné).
-- Étape **1.5 (finitions)** : écrite d'après les choix de Jonathan du
-  2026-12-06 (`docs/phase1/etape_1_5.md`) : phrase d'attente (1,5 s, tout de
-  suite pour Sonnet), mode muet (« Élise, mute / silence / tais-toi »,
-  « Élise, reviens / tu peux parler », bouton ; réponses à l'écran), voix de
-  nuit (22 h – 7 h : volume 50 %, débit normal, réponses brèves), cache du
-  prompt préchauffé puis gardé chaud, bge-m3 préchargé (~1 Go de VRAM), états
-  envoyés par WebSocket. **Alertes de danger reportées** (choix de Jonathan).
-  Reste à valider : journée type au casque.
+- Étape **1.5 (finitions)** : **validée le 2026-12-06** au casque (journée
+  type : plus aucune coupure venue d'Élise elle-même, mute / reviens,
+  « merci, c'est bon »). Détail : `docs/phase1/etape_1_5.md`. Phrase d'attente
+  **seulement avec Sonnet, au bout de 2 s** (avec Haiku, la réponse arrivait
+  juste après et la phrase d'attente la retardait) ; mode muet (« Élise,
+  mute / silence / tais-toi », « Élise, reviens / tu peux parler », bouton ;
+  réponses à l'écran) ; cache du prompt préchauffé puis gardé chaud, bge-m3
+  préchargé (~1 Go de VRAM) ; états envoyés par WebSocket ; suppression d'écho.
+  **Reportés** (choix de Jonathan) : alertes de danger ; voix de nuit
+  (écrite mais **désactivée** par `VOIX_NUIT_ACTIVE = False`, jamais essayée).
+  Mesures de la journée type : premier texte du modèle 0,63 à 0,9 s (demande
+  simple, cache chaud), mémoire 0,2 s, premier son 0,07 s, interruption 0,28
+  à 0,32 s, coupure 8 à 19 ms + 100 ms de latence de sortie.
 - Écho (premier essai de 1.5, 2026-12-06) : le micro captait la voix d'Élise
   à travers le casque ; elle se coupait seule au bout de 0,3 s et répondait à
   ce qu'elle venait de dire. **Suppression d'écho ajoutée** à la demande de
@@ -140,7 +145,9 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   enregistre en mémoire, rejoue avec plusieurs retenues et conseille une valeur.
   Second essai : avec 0 ms, passage 1 sans coupure ni phrase, passage 2 avec
   coupure ; le conseil de 800 ms était faux (choisi sur les décibels) :
-  l'essai choisit maintenant sur la part de voix détectée.
+  l'essai choisit maintenant sur la part de voix détectée. Journée type
+  ensuite : plus de bouts d'écho transcrits, filet jamais déclenché, toutes les
+  coupures venaient de Jonathan (retenue 0 ms).
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.

@@ -520,6 +520,15 @@ class TestCacheChaud(AvecCouche):
         # Plus servi depuis plus de deux heures : on laisse expirer.
         self.assertFalse(self.couche.doit_rafraichir_cache(1000.0 + 3 * 3600))
 
+    def test_nuit_desactivee_par_defaut(self):
+        self.couche.horloge = lambda: datetime(2026, 12, 1, 23, 30)
+        self.conversation.tours.append(tour_texte("Oui."))
+
+        self.repondre()
+
+        self.assertNotIn("Il fait nuit", self.conversation.requetes[0]["contexte"])
+
+    @mock.patch.object(config, "VOIX_NUIT_ACTIVE", True)
     def test_nuit_et_muet_dans_le_contexte(self):
         self.couche.horloge = lambda: datetime(2026, 12, 1, 23, 30)
         self.couche.mode_muet = True

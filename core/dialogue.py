@@ -10,7 +10,7 @@ et décide quoi en faire.
 - Si Jonathan parle pendant qu'Élise parle ou réfléchit, elle se tait et la
   réponse s'arrête ; sa phrase est ensuite traitée normalement.
 - Les questions de la mémoire sont lues quand Élise est libre.
-- Étape 1.5 : phrase d'attente si le modèle tarde (D61), mode muet (D14) :
+- Étape 1.5 : phrase d'attente si Sonnet tarde (D61), mode muet (D14) :
   « Élise, mute » / « Élise, reviens », réponses à l'écran seulement.
 - Filet de sécurité contre l'écho : une phrase qui reprend ce qu'Élise vient
   de dire est ignorée (la suppression d'écho, services.echo, fait l'essentiel).
@@ -401,13 +401,17 @@ class Dialogue:
 
     def _lancer_phrase_attente(self, message, texte_recu, finie):
         """
-        Si le modèle n'a rien écrit au bout de config.DELAI_PHRASE_ATTENTE_S
-        (tout de suite pour Sonnet), Élise dit une phrase d'attente (D61).
+        Si le modèle n'a rien écrit au bout de config.DELAI_PHRASE_ATTENTE_S,
+        Élise dit une phrase d'attente (D61). Seulement avec Sonnet si
+        config.PHRASE_ATTENTE_SEULEMENT_SONNET (choix de Jonathan).
         """
         if self.muet or not config.PHRASES_ATTENTE:
             return
 
-        delai = 0.0 if choisir_niveau(message) == "complexe" else config.DELAI_PHRASE_ATTENTE_S
+        if config.PHRASE_ATTENTE_SEULEMENT_SONNET and choisir_niveau(message) != "complexe":
+            return
+
+        delai = config.DELAI_PHRASE_ATTENTE_S
         coupures = self._coupures
 
         def attendre():

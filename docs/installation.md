@@ -104,9 +104,9 @@ Réglages (dans `config_local.py`) : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATIO
 
 **Étape 1.5 :**
 
-- **Phrase d'attente** : si sa réponse tarde plus d'une seconde et demie, elle dit « Je regarde. », « Deux secondes. »…
+- **Phrase d'attente** : seulement quand tu lui demandes de réfléchir (Sonnet : « réfléchis bien »…) ; si sa réponse tarde plus de 2 s, elle dit « Je regarde. », « Deux secondes. »…
 - **Mode muet** : « Élise, mute » (ou « silence », « tais-toi ») ; elle se tait mais écoute et répond à l'écran. « Élise, reviens » (ou « tu peux parler ») pour la voix. Même chose avec le bouton « Mode muet ».
-- **Nuit** (22 h – 7 h) : voix plus basse, débit normal, réponses brèves.
+- **Nuit** (22 h – 7 h) : voix plus basse, débit normal, réponses brèves. **Désactivée pour l'instant** : `VOIX_NUIT_ACTIVE = True` dans `config_local.py` pour l'essayer.
 - **Démarrage** : le cache du prompt et la mémoire sont préparés en arrière-plan pour que la première réponse soit plus rapide.
 
 ## 3. Lancement

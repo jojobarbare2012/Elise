@@ -19,5 +19,6 @@ ici (il est aussi écrit dans interfaces/static/loading.html).
 # RETARD_REFERENCE_ECHO_MS = 300
 
 # Voix :
+# VOIX_NUIT_ACTIVE = True
 # VITESSE_VOIX = 1.10
 # DUREE_FONDU_COUPURE_S = 0.2

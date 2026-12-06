@@ -243,9 +243,11 @@ SEUIL_FILET_ECHO = 0.6
 
 # Phrase d'attente (D61, D130) : si aucun texte du modèle n'arrive au bout de
 # ce délai, Élise dit une de ces phrases (jamais deux fois la même de suite).
-# Pour Sonnet (« réfléchis bien »), elle la dit tout de suite. 1,5 s depuis
-# le 2026-12-06 : à 1 s, mémoire et Haiku la dépassaient presque toujours.
-DELAI_PHRASE_ATTENTE_S = 1.5
+# Choix de Jonathan le 2026-12-06, après la journée type : seulement avec
+# Sonnet (« réfléchis bien »), au bout de 2 s. Avec Haiku, la réponse arrivait
+# juste après la phrase d'attente, qui la retardait.
+PHRASE_ATTENTE_SEULEMENT_SONNET = True
+DELAI_PHRASE_ATTENTE_S = 2.0
 PHRASES_ATTENTE = (
     "Je regarde.",
     "Deux secondes.",
@@ -261,6 +263,9 @@ COMMANDES_REPRISE = ("reviens", "tu peux parler")
 
 # Voix de nuit (D39, D133) : entre ces heures, volume réduit, débit normal
 # (sans l'accélération du jour) et réponses brèves. Vrai chuchotement reporté.
+# Désactivée par défaut (choix de Jonathan le 2026-12-06, à revoir plus tard) :
+# ni voix plus basse ni consigne de nuit au modèle.
+VOIX_NUIT_ACTIVE = False
 HEURE_DEBUT_NUIT = 22
 HEURE_FIN_NUIT = 7
 VOLUME_NUIT = 0.5

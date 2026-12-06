@@ -28,7 +28,7 @@ class MoteurPocket:
         self.frequence = self.modele.sample_rate
         self.etat_voix = self._etat_voix(config.VITESSE_VOIX)
 
-        if abs(config.VITESSE_VOIX_NUIT - config.VITESSE_VOIX) < 1e-3:
+        if not config.VOIX_NUIT_ACTIVE or abs(config.VITESSE_VOIX_NUIT - config.VITESSE_VOIX) < 1e-3:
             self.etat_voix_nuit = self.etat_voix
         else:
             self.etat_voix_nuit = self._etat_voix(config.VITESSE_VOIX_NUIT)

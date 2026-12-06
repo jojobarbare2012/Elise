@@ -333,7 +333,16 @@ class TestNuit(unittest.TestCase):
     def test_heures_de_nuit(self):
         from datetime import datetime
 
+        from unittest import mock
+
+        import config
         from core.moment import est_nuit
+
+        self.assertFalse(est_nuit(datetime(2026, 12, 6, 23, 30)))   # désactivée par défaut
+
+        remplacement = mock.patch.object(config, "VOIX_NUIT_ACTIVE", True)
+        remplacement.start()
+        self.addCleanup(remplacement.stop)
 
         self.assertTrue(est_nuit(datetime(2026, 12, 6, 23, 30)))
         self.assertTrue(est_nuit(datetime(2026, 12, 6, 3, 0)))

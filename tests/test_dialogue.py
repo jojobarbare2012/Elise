@@ -270,9 +270,30 @@ class TestSecondAvis(AvecDialogue):
 class TestPhraseAttente(AvecDialogue):
     def setUp(self):
         super().setUp()
-        remplacement = mock.patch.object(module_dialogue.config, "DELAI_PHRASE_ATTENTE_S", 0.05)
-        remplacement.start()
-        self.addCleanup(remplacement.stop)
+        for nom, valeur in (("DELAI_PHRASE_ATTENTE_S", 0.05), ("PHRASE_ATTENTE_SEULEMENT_SONNET", False)):
+            remplacement = mock.patch.object(module_dialogue.config, nom, valeur)
+            remplacement.start()
+            self.addCleanup(remplacement.stop)
+
+    def test_seulement_avec_sonnet(self):
+        """Réglage par défaut (choix de Jonathan) : rien avec Haiku, même s'il tarde."""
+        self.assistant.bloquer = True
+
+        def attentes():
+            return [phrase for phrase in self.dits if phrase in module_dialogue.config.PHRASES_ATTENTE]
+
+        with mock.patch.object(module_dialogue.config, "PHRASE_ATTENTE_SEULEMENT_SONNET", True):
+            self.dire("Élise, combien font 15 % de 240 ?")
+            time.sleep(0.2)
+            self.assertEqual(attentes(), [])
+            self.assistant.annuler()
+            self.attendre_reponse(1)
+
+            self.assistant._coupee.clear()
+            self.dire("Élise, réfléchis bien à ça.")
+            self.assertTrue(attendre(lambda: len(attentes()) == 1))
+            self.assistant.annuler()
+            self.attendre_reponse(2)
 
     def test_dite_si_le_modele_tarde(self):
         self.assistant.bloquer = True
