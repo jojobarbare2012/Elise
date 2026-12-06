@@ -91,13 +91,20 @@ Sur une phrase courte, Parakeet entend parfois de l'anglais à la place de « É
 - Hors conversation, commence ta phrase par « Élise » (ou « Dis Élise »). Les autres phrases sont ignorées et jetées tout de suite.
 - Après sa réponse, la conversation reste ouverte : plus besoin de dire « Élise ». Elle se ferme après 30 s de silence ou quand tu dis « merci, c'est bon ». L'état affiche « En conversation ».
 - Parle pendant qu'elle parle ou réfléchit : elle se tait et répond à ta nouvelle phrase.
-- **Casque obligatoire** : sans suppression d'écho, des haut-parleurs lui feraient entendre sa propre voix.
+- **Suppression d'écho** : sa propre voix, captée par le micro, est retirée avant l'écoute (WebRTC, par la bibliothèque `livekit`, en local). Le journal affiche `[ECHO] Suppression d'écho active.` au démarrage. Le casque reste conseillé : les haut-parleurs n'ont pas encore été essayés.
+- Pour la vérifier, au casque, volume habituel, Élise fermée :
 
-Réglages (dans `config_local.py`) : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATION_S`, `SEUIL_INTERRUPTION_S`, `MOTS_REVEIL`.
+  ```powershell
+  .venv\Scripts\python.exe -m services.essai_ecoute --echo
+  ```
+
+  Élise parle deux fois une dizaine de secondes : d'abord tu te tais, puis tu parles par-dessus elle. Attendu : au premier passage, aucune coupure ni phrase « avec suppression » ; au second, au moins une coupure et ta phrase reconnue.
+
+Réglages (dans `config_local.py`) : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATION_S`, `SEUIL_INTERRUPTION_S`, `MOTS_REVEIL`, `SUPPRESSION_ECHO`.
 
 **Étape 1.5 :**
 
-- **Phrase d'attente** : si sa réponse tarde plus d'une seconde, elle dit « Je regarde. », « Deux secondes. »…
+- **Phrase d'attente** : si sa réponse tarde plus d'une seconde et demie, elle dit « Je regarde. », « Deux secondes. »…
 - **Mode muet** : « Élise, mute » (ou « silence », « tais-toi ») ; elle se tait mais écoute et répond à l'écran. « Élise, reviens » (ou « tu peux parler ») pour la voix. Même chose avec le bouton « Mode muet ».
 - **Nuit** (22 h – 7 h) : voix plus basse, débit normal, réponses brèves.
 - **Démarrage** : le cache du prompt et la mémoire sont préparés en arrière-plan pour que la première réponse soit plus rapide.
@@ -153,6 +160,8 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 - **Élise ne parle pas.** Le journal `logs/web.log` indique `[VOIX] Pocket TTS indisponible : ...`. Le plus souvent : pas de connexion Hugging Face (section 2 ter), ou conditions du modèle non acceptées.
 
 - **« Je n'arrive pas à joindre mon modèle principal ».** Vérifier le fichier `.env` et la connexion Internet. Le journal `logs/web.log` indique la cause (ligne `[MODELE] ... indisponible : ...`).
+
+- **Élise se coupe toute seule, ou répond à ce qu'elle vient de dire.** Le micro capte sa voix. Vérifier que le journal affiche `[ECHO] Suppression d'écho active.` (sinon : `livekit` non installé, relancer `installer.ps1`), puis lancer l'essai `--echo` (section 2 quinquies) et baisser un peu le volume du casque.
 
 - **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
 

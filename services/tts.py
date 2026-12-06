@@ -11,6 +11,7 @@ et rend la sortie silencieuse au bloc suivant.
 import re
 import time
 
+from collections import deque
 from queue import Empty, Queue
 from threading import Thread, Event, Lock
 
@@ -102,6 +103,10 @@ class GestionnaireTTS:
         # Après une coupure, la fin de la réponse coupée n'est pas dite.
         self._ignorer = False
         self._debut_attente = None
+        # Ce qu'Élise vient de dire (filet de sécurité contre l'écho) et
+        # l'instant où elle s'est tue.
+        self._phrases_dites = deque(maxlen=12)
+        self._fin_parole = None
 
         self.callback_debut_lecture = None
         self.callback_fin_lecture = None
@@ -184,6 +189,23 @@ class GestionnaireTTS:
 
         return restantes > 0 or self.lecteur.reste_a_jouer()
 
+    def phrases_recentes(self, fenetre):
+        """
+        Les dernières phrases d'Élise, si elle parle encore ou s'est tue il y
+        a moins de `fenetre` secondes ; sinon une liste vide.
+        """
+        if self.moteur is None:
+            return []
+
+        fin = self._fin_parole
+        recente = fin is not None and time.perf_counter() - fin <= fenetre
+
+        if not (self.est_occupe() or recente):
+            return []
+
+        with self._verrou:
+            return list(self._phrases_dites)
+
     # ------------------------------------------------------------
     # Fils de travail
     # ------------------------------------------------------------
@@ -199,6 +221,7 @@ class GestionnaireTTS:
                     continue
 
                 self._arret_courant = arret
+                self._phrases_dites.append(texte)
 
             try:
                 for morceau in self.moteur.generer(texte, arret, nuit=nuit):
@@ -261,6 +284,7 @@ class GestionnaireTTS:
 
             if parle and not self.est_occupe():
                 parle = False
+                self._fin_parole = time.perf_counter()
 
                 with self._verrou:
                     self._debut_attente = None

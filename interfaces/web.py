@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from core.confirmation_vocale import ConfirmationVocale
 from core.dialogue import Dialogue
+from services.echo import creer_suppresseur
 from services.ecoute import EcoutePermanente
 from core.elise import Elise, decouper_pour_tts
 from core.journal import apercu
@@ -338,6 +339,8 @@ if stt.obtenir() is not None:
         sur_parole_soutenue=dialogue.sur_parole_soutenue,
         sur_texte_partiel=dialogue.sur_texte_partiel,
         sur_phrase=dialogue.sur_phrase,
+        # La voix d'Élise captée par le micro est retirée avant l'écoute.
+        echo=creer_suppresseur(stt.obtenir().frequence, gestionnaire_tts.lecteur),
     )
 
     if config.ECOUTE_AU_DEMARRAGE:

@@ -87,7 +87,7 @@ foreach ($modele in $ModelesOllama) {
 }
 
 Etape "Vérification des imports"
-& $Python -c "import config, core.elise, core.memoire, services.modele, services.stt, services.tts, services.voix.pocket, pocket_tts, onnx_asr, modules.taches, modules.calendrier; print('[INSTALL] Imports OK')"
+& $Python -c "import config, core.elise, core.memoire, services.modele, services.stt, services.tts, services.voix.pocket, services.echo, pocket_tts, onnx_asr, livekit.rtc, modules.taches, modules.calendrier; print('[INSTALL] Imports OK')"
 Executer "import des modules d'Élise"
 
 if (-not (Test-Path ".env") -and -not $env:ANTHROPIC_API_KEY) {

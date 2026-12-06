@@ -210,9 +210,27 @@ COMMANDES_FERMETURE = ("merci, c'est bon",)
 
 # Jonathan parle depuis ce temps pendant qu'Élise parle ou réfléchit : elle
 # se tait. Un « mm » ou un « ok » suffit à la couper (choix du 2026-12-03,
-# à ajuster à l'usage). Se teste au casque : sans suppression d'écho, des
-# haut-parleurs feraient entendre sa propre voix à Élise.
+# à ajuster à l'usage). La suppression d'écho (ci-dessous) empêche sa propre
+# voix, captée par le micro, de la couper.
 SEUIL_INTERRUPTION_S = 0.3
+
+# Suppression d'écho (WebRTC, par la bibliothèque LiveKit, locale) : ce que
+# joue la voix d'Élise est retiré du micro avant l'écoute. Ajoutée le
+# 2026-12-06 : au casque, le micro captait sa voix ; elle se coupait et se
+# répondait à elle-même. Essai : python -m services.essai_ecoute --echo
+SUPPRESSION_ECHO = True
+# Décalage de départ entre la sortie et le micro ; l'algorithme trouve seul
+# le vrai décalage.
+DELAI_ECHO_MS = 100
+# Référence gardée au plus (micro en pause pendant qu'Élise parle).
+REFERENCE_ECHO_MAX_S = 0.5
+
+# Filet de sécurité : une phrase entendue pendant qu'Élise parle, ou dans
+# les secondes qui suivent, et qui reprend ce qu'elle vient de dire est
+# ignorée (écho mal retiré). Proportion des mots retrouvés à partir de
+# laquelle la phrase est jugée être un écho.
+FENETRE_FILET_ECHO_S = 3.0
+SEUIL_FILET_ECHO = 0.6
 
 
 # ------------------------------------------------------------
@@ -221,8 +239,9 @@ SEUIL_INTERRUPTION_S = 0.3
 
 # Phrase d'attente (D61, D130) : si aucun texte du modèle n'arrive au bout de
 # ce délai, Élise dit une de ces phrases (jamais deux fois la même de suite).
-# Pour Sonnet (« réfléchis bien »), elle la dit tout de suite.
-DELAI_PHRASE_ATTENTE_S = 1.0
+# Pour Sonnet (« réfléchis bien »), elle la dit tout de suite. 1,5 s depuis
+# le 2026-12-06 : à 1 s, mémoire et Haiku la dépassaient presque toujours.
+DELAI_PHRASE_ATTENTE_S = 1.5
 PHRASES_ATTENTE = (
     "Je regarde.",
     "Deux secondes.",

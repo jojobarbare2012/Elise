@@ -8,6 +8,9 @@ pendant qu'Élise parle, et un fil annonce ce qu'il entend :
 - sur_phrase(texte, audio) : phrase finie, transcrite et corrigée ("" si rien
   de clair), avec son audio (en mémoire, pour un second avis éventuel).
 
+Avec un suppresseur d'écho (services.echo), la voix d'Élise est retirée du
+micro avant tout le reste.
+
 L'audio reste en mémoire (D100). En pause, le micro est fermé.
 """
 
@@ -21,8 +24,9 @@ from services.stt import DetecteurPhrase
 
 class EcoutePermanente:
     def __init__(self, moteur, sur_debut=None, sur_parole_soutenue=None,
-                 sur_texte_partiel=None, sur_phrase=None):
+                 sur_texte_partiel=None, sur_phrase=None, echo=None):
         self.moteur = moteur
+        self.echo = echo
         self.sur_debut = sur_debut
         self.sur_parole_soutenue = sur_parole_soutenue
         self.sur_texte_partiel = sur_texte_partiel
@@ -56,6 +60,9 @@ class EcoutePermanente:
                     callback=self._recevoir,
                 )
                 self._flux.start()
+
+            if self.echo is not None:
+                self.echo.vider()
 
             self._active.set()
 
@@ -107,6 +114,9 @@ class EcoutePermanente:
                 continue
 
             try:
+                if self.echo is not None:
+                    bloc = self.echo.nettoyer(bloc)
+
                 finie = detecteur.traiter(bloc)
 
             except Exception as erreur:

@@ -1,5 +1,7 @@
 # Étape 1.5 — Finitions : plan proposé
 
+> **Ajout du 2026-12-06, après le premier essai** : le micro captait la voix d'Élise à travers le casque (elle se coupait seule et se répondait). À la demande de Jonathan, la suppression d'écho (section 2.7) est avancée en 1.5, avec un filet de sécurité ; phrase d'attente passée à 1,5 s.
+>
 > **Statut : choix faits par Jonathan le 2026-12-06, étape écrite.** Alertes de danger reportées ; mode muet par « Élise, mute / silence / tais-toi » et « Élise, reviens / tu peux parler », réponses à l'écran ; cache préchauffé puis gardé chaud ; mémoire préchargée. Les autres réglages sont ceux proposés ci-dessous. Version d'origine de la proposition : Rédigé le 2026-12-06 pendant la validation de 1.4, à partir du plan de la phase 1 (`plan.md`, section 4, points 11 à 13), du cahier des charges et des constats des étapes 1.1 à 1.4.
 
 ## 1. Objectif et validation
@@ -66,9 +68,19 @@ Entre **22 h et 7 h** (réglable) : volume réduit de moitié, débit normal (1,
 
 REPOS, ÉCOUTE, RÉFLEXION, PAROLE, MUET, plus « conversation ouverte », envoyés par WebSocket à chaque changement (au lieu de la lecture toutes les 300 ms). Ils serviront à l'animation du logo (HUD, phase suivante) ; en 1.5, le texte d'état de l'interface les affiche.
 
+### 2.7 Suppression d'écho (ajoutée après le premier essai)
+
+**Constat** (journal du premier essai) : la voix d'Élise, captée par le micro à travers le casque, était prise pour celle de Jonathan. Elle se coupait au bout de 0,3 s, puis, la conversation étant ouverte, répondait à la transcription de sa propre voix. Les coupures elles-mêmes marchaient (1 ms + 100 ms de latence de sortie).
+
+- **Suppression d'écho** : l'annulation d'écho de WebRTC (AEC3), par la bibliothèque `livekit` (Apache 2.0, locale, sans connexion). Le lecteur donne une copie exacte de ce qu'il joue ; le micro est nettoyé par tranches de 10 ms avant le détecteur de voix. L'algorithme trouve seul le décalage. Environ 1 % d'un cœur du processeur, rien sur la carte graphique.
+- **Mesures hors ligne** (voix d'Élise en écho simulé, autre voix pour Jonathan) : l'écho n'est plus jamais pris pour de la voix (72 % du temps sans suppression, 0 % avec) ; la voix de Jonathan, pendant qu'Élise parle, reste détectée presque autant qu'avant si l'écho est modéré (84 % → 79 %), nettement moins s'il est très fort (84 % → 40 %).
+- **Filet de sécurité** : une phrase entendue pendant qu'Élise parle, ou dans les 3 s qui suivent, et qui reprend 60 % de ses mots dans l'ordre (ou une de ses phrases entière, pour 1 ou 2 mots) est ignorée. Les commandes (muet, reprise, « merci, c'est bon ») passent avant.
+- **Essai au casque** : `python -m services.essai_ecoute --echo`.
+- **Phrase d'attente à 1,5 s** : à 1 s, mémoire (0,2 à 0,3 s) et Haiku (0,8 à 1 s) la dépassaient presque toujours ; elle passait avant chaque réponse.
+
 ## 3. Hors 1.5
 
-Suppression d'écho (haut-parleurs), vrai chuchotement, détecteur dédié au mot « Élise » (mode léger, D129), brief du matin (phase 3).
+Suppression d'écho aux haut-parleurs (non essayée), vrai chuchotement, détecteur dédié au mot « Élise » (mode léger, D129), brief du matin (phase 3).
 
 ## 4. Ordre proposé
 

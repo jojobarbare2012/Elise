@@ -13,6 +13,8 @@ ici (il est aussi écrit dans interfaces/static/loading.html).
 # Conversation :
 # FENETRE_CONVERSATION_S = 45
 # SEUIL_INTERRUPTION_S = 0.4
+# Sans suppression d'écho (pour comparer, au casque seulement) :
+# SUPPRESSION_ECHO = False
 
 # Voix :
 # VITESSE_VOIX = 1.10

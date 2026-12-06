@@ -34,3 +34,8 @@ onnx-asr[cpu,hub]==0.12.0
 
 # Détection de parole (gardée de la V0), en version ONNX sur le processeur
 silero-vad[onnx-cpu]==6.3
+
+# Suppression d'écho (ajoutée à l'étape 1.5) : l'annulation d'écho de WebRTC,
+# par la bibliothèque LiveKit. Seul le traitement du son est utilisé : il
+# tourne en local, sans connexion ni compte.
+livekit==1.3.0

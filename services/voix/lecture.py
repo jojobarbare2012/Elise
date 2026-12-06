@@ -31,6 +31,9 @@ class LecteurAudio:
         self.instant_debut_son = None
         self.duree_derniere_coupure = None
 
+        # Reçoit une copie de chaque bloc joué (suppression d'écho).
+        self.sur_son = None
+
         self._flux = None
 
     def demarrer(self):
@@ -135,3 +138,10 @@ class LecteurAudio:
             self._en_silence = rempli == 0
 
         sortie[rempli:, 0] = 0.0
+
+        if self.sur_son is not None:
+            try:
+                self.sur_son(sortie[:, 0])
+            except Exception:
+                # Jamais d'erreur dans le fil de la carte son.
+                self.sur_son = None

@@ -12,6 +12,8 @@ et décide quoi en faire.
 - Les questions de la mémoire sont lues quand Élise est libre.
 - Étape 1.5 : phrase d'attente si le modèle tarde (D61), mode muet (D14) :
   « Élise, mute » / « Élise, reviens », réponses à l'écran seulement.
+- Filet de sécurité contre l'écho : une phrase qui reprend ce qu'Élise vient
+  de dire est ignorée (la suppression d'écho, services.echo, fait l'essentiel).
 
 Les réponses tournent dans un fil à part : l'écoute continue pendant ce temps.
 """
@@ -67,6 +69,29 @@ def est_hesitation(texte):
 
 def est_fermeture(texte):
     return reconnaitre_commande(texte) in config.COMMANDES_FERMETURE
+
+
+def est_echo(texte, phrases_elise):
+    """
+    La phrase entendue reprend-elle ce qu'Élise vient de dire (sa voix captée
+    par le micro) ? Courte (1 ou 2 mots) : seulement si c'est une de ses
+    phrases entière (« Je regarde. »), pour ne jamais jeter un « oui ».
+    Sinon : config.SEUIL_FILET_ECHO de ses mots retrouvés, dans l'ordre.
+    """
+    mots = _mots(texte)
+    dites = [_mots(phrase) for phrase in phrases_elise]
+
+    if not mots or not any(dites):
+        return False
+
+    if len(mots) < 3:
+        return any(phrase == mots for phrase in dites)
+
+    tous = [mot for phrase in dites for mot in phrase]
+    blocs = SequenceMatcher(None, mots, tous, autojunk=False).get_matching_blocks()
+    communs = sum(bloc.size for bloc in blocs)
+
+    return communs / len(mots) >= config.SEUIL_FILET_ECHO
 
 
 class Dialogue:
@@ -259,9 +284,23 @@ class Dialogue:
             self._retour_au_repos()
             return
 
+        if self._est_echo(texte):
+            print("[DIALOGUE] Phrase ignorée : écho de la voix d'Élise.", flush=True)
+            self._retour_au_repos()
+            self.envoyer_evenement({"type": "transcription_ignoree"})
+            return
+
         self._ouvrir()
         self.envoyer_evenement({"type": "transcription", "contenu": texte})
         self.lancer_reponse(texte)
+
+    def _est_echo(self, texte):
+        recentes = getattr(self.tts, "phrases_recentes", None)
+
+        if recentes is None:
+            return False
+
+        return est_echo(texte, recentes(config.FENETRE_FILET_ECHO_S))
 
     def _reentendre(self, texte, audio):
         """

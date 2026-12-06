@@ -118,19 +118,26 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   300 ms avec fondu de 120 ms. Transcription jugée « très moyenne parfois » par
   Jonathan (micro d'entrée de gamme soupçonné).
 - Étape **1.5 (finitions)** : écrite d'après les choix de Jonathan du
-  2026-12-06 (`docs/phase1/etape_1_5.md`) : phrase d'attente (1 s, tout de
+  2026-12-06 (`docs/phase1/etape_1_5.md`) : phrase d'attente (1,5 s, tout de
   suite pour Sonnet), mode muet (« Élise, mute / silence / tais-toi »,
   « Élise, reviens / tu peux parler », bouton ; réponses à l'écran), voix de
   nuit (22 h – 7 h : volume 50 %, débit normal, réponses brèves), cache du
   prompt préchauffé puis gardé chaud, bge-m3 préchargé (~1 Go de VRAM), états
   envoyés par WebSocket. **Alertes de danger reportées** (choix de Jonathan).
   Reste à valider : journée type au casque.
-- Écho : avec le bon micro, la voix d'Élise s'entend à travers le casque
-  (2026-12-06) : risque d'auto-interruption, à traiter plus tard.
+- Écho (premier essai de 1.5, 2026-12-06) : le micro captait la voix d'Élise
+  à travers le casque ; elle se coupait seule au bout de 0,3 s et répondait à
+  ce qu'elle venait de dire. **Suppression d'écho ajoutée** à la demande de
+  Jonathan (`services/echo.py`, WebRTC AEC3 par `livekit`, locale) et filet de
+  sécurité dans le dialogue (phrase qui reprend ce qu'elle vient de dire :
+  ignorée). Hors ligne, sur écho simulé : écho jamais pris pour de la voix,
+  voix de Jonathan gardée si l'écho reste modéré (moins bien si l'écho est très
+  fort). Reste à mesurer au casque : `python -m services.essai_ecoute --echo`.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
-- Tester la phase 1 **au casque** d'abord (pas encore de suppression d'écho).
+- Tester la phase 1 **au casque** d'abord (suppression d'écho ajoutée le
+  2026-12-06, pas encore essayée aux haut-parleurs).
 - Ne pas anticiper la phase 2 (mémoire) ni la phase 3 (actions) : la mémoire et
   les outils de la V0 sont réutilisés tels quels, sans régression.
 
@@ -188,6 +195,12 @@ Repères techniques utiles :
   `services/voix/pocket.py` (second état de voix au débit normal) ;
   préchauffage et cache chaud dans `CoucheModele.prechauffer()` /
   `garder_chaud()` ; `EtatElise.abonner()` pour les états en direct.
+- **Suppression d'écho** : `LecteurAudio.sur_son` donne une copie de chaque
+  bloc joué (silence compris) à `SuppresseurEcho.reference()` ;
+  `EcoutePermanente` passe chaque bloc du micro par `nettoyer()` avant le
+  détecteur (tranches de 10 ms, référence à 24 kHz et micro à 16 kHz sans
+  conversion, 10 ms de retard). Filet : `GestionnaireTTS.phrases_recentes()`
+  et `est_echo()` dans `core/dialogue.py`, appliqué après les commandes.
 - **Couche du modèle** (`services/modele/`) : seul point d'entrée vers un
   modèle de conversation. Prompt lu dans `docs/phase1/prompt_elise.md` (mis en
   cache) ; contexte du moment en message système après l'historique ;
@@ -229,8 +242,10 @@ Repères techniques utiles :
 ## Zones fragiles connues
 
 - Une seule instance `Elise`, une seule réponse à la fois (`verrou_reponse`).
-- Pas de suppression d'écho : la conversation se fait **au casque**. Avec des
-  haut-parleurs, Élise s'entend et se coupe elle-même.
+- Suppression d'écho : efficace hors ligne, pas encore mesurée sur le vrai
+  casque ; aux haut-parleurs, jamais essayée. Si l'écho est très fort,
+  l'interruption par la voix devient moins fiable. Sans `livekit`, Élise
+  démarre sans suppression (`[ECHO] Suppression d'écho indisponible`).
 - Une réponse coupée est comptée dans le budget par estimation : tokens
   d'entrée exacts (début du flux), sortie estimée d'après le texte reçu ; la
   réflexion invisible n'est pas comptée (légère sous-estimation).

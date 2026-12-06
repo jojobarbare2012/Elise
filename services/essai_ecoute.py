@@ -16,6 +16,12 @@ Essai de l'écoute (validation de l'étape 1.3), depuis la racine du projet.
         Les mêmes enregistrements avec Canary 1B v2, français imposé
         (téléchargé au premier lancement, plusieurs centaines de Mo).
 
+    python -m services.essai_ecoute --echo
+        Suppression d'écho, au casque, volume habituel : Élise parle une
+        dizaine de secondes, deux fois (d'abord tu te tais, puis tu parles
+        par-dessus elle). Pour chaque passage, ce que l'écoute en aurait fait
+        sans puis avec la suppression : coupures et phrases entendues.
+
 Les enregistrements restent sur le PC : rien n'est envoyé ni écrit.
 """
 
@@ -183,6 +189,109 @@ def essai_micro(moteur):
         print("\n[ESSAI] Fin.")
 
 
+TEXTE_ESSAI_ECHO = (
+    "Voici un essai de la suppression d'écho. Je parle une dizaine de "
+    "secondes, avec des phrases ordinaires, pour vérifier que le micro ne me "
+    "prend pas pour toi. Si tout va bien, je ne me coupe pas toute seule, "
+    "et je n'entends que ta voix."
+)
+
+
+def analyser_echo(moteur, blocs):
+    """Ce que l'écoute permanente aurait fait de ces blocs : coupures, phrases."""
+    coupures = []
+    phrases = []
+    reinitialiser = getattr(moteur.vad_model, "reset_states", None)
+
+    if reinitialiser:
+        reinitialiser()
+
+    detecteur = stt.DetecteurPhrase(moteur, sur_parole_soutenue=lambda instant: coupures.append(instant))
+
+    for bloc in blocs:
+        if detecteur.traiter(bloc):
+            phrases.append(detecteur.texte or "")
+            detecteur.nouvelle_phrase()
+
+    detecteur.terminer()
+    return len(coupures), [phrase for phrase in phrases if phrase]
+
+
+def essai_echo(moteur):
+    import queue
+
+    import sounddevice as sd
+
+    from services.echo import SuppresseurEcho
+    from services.voix.lecture import LecteurAudio
+    from services.voix.pocket import charger_moteur, synthetiser
+
+    voix = charger_moteur()
+
+    if voix is None:
+        print("[ESSAI] Voix indisponible : essai impossible.")
+        return
+
+    phrase = synthetiser(voix, TEXTE_ESSAI_ECHO)
+    duree = len(phrase) / voix.frequence
+    lecteur = LecteurAudio(voix.frequence)
+    lecteur.demarrer()
+    suppresseur = SuppresseurEcho(moteur.frequence, voix.frequence)
+    lecteur.sur_son = suppresseur.reference
+
+    passages = (
+        ("Élise parle seule", "Reste silencieux pendant qu'elle parle."),
+        ("tu parles par-dessus elle",
+         "Parle par-dessus elle, par exemple « attends, stop, j'ai une question »."),
+    )
+
+    print(f"\n[ESSAI] Casque sur les oreilles, volume habituel. Élise parle {duree:.0f} s par passage.")
+
+    for numero, (titre, consigne) in enumerate(passages, start=1):
+        input(f"\n[ESSAI] Passage {numero} : {consigne} Entrée pour commencer.")
+        file = queue.Queue()
+        bruts, propres = [], []
+
+        def recevoir(entree, nombre, infos, statut):
+            file.put(entree.copy())
+
+        with sd.InputStream(samplerate=moteur.frequence, channels=1, dtype="float32",
+                            blocksize=moteur.taille_bloc, callback=recevoir):
+            suppresseur.vider()
+            lecteur.ajouter(phrase)
+            fin = time.perf_counter() + duree + 1.5
+
+            while time.perf_counter() < fin:
+                try:
+                    bloc = file.get(timeout=1.0)
+                except queue.Empty:
+                    continue
+
+                bruts.append(bloc)
+                propres.append(suppresseur.nettoyer(bloc))
+
+        print(f"\n=== Passage {numero} : {titre} ===")
+
+        for nom, blocs in (("sans suppression", bruts), ("avec suppression", propres)):
+            coupures, entendues = analyser_echo(moteur, blocs)
+            texte = " | ".join(f"« {phrase} »" for phrase in entendues) or "rien"
+            print(f"{nom:>17} : {coupures} coupure(s) ; entendu : {texte}")
+
+        if numero == 1 and bruts:
+            def niveau(blocs):
+                audio = np.concatenate(blocs).reshape(-1)
+                return 10 * np.log10(np.mean(audio ** 2) + 1e-12)
+
+            print(f"Écho réduit de {niveau(bruts) - niveau(propres):.1f} dB "
+                  "(niveau du micro pendant qu'Élise parle).")
+
+    lecteur.arreter()
+    print(
+        "\nAttendu : passage 1, aucune coupure ni phrase avec la suppression ; "
+        "passage 2, au moins une coupure et ta phrase reconnue."
+    )
+
+
 def main():
     analyseur = argparse.ArgumentParser(description="Essai de l'écoute d'Élise.")
     analyseur.add_argument("--dossier", default="phase0/stt/enregistrements",
@@ -191,7 +300,12 @@ def main():
     analyseur.add_argument("--sans-amorce", action="store_true", help="sans l'amorce en français")
     analyseur.add_argument("--comparer", action="store_true", help="sans puis avec l'amorce")
     analyseur.add_argument("--canary", action="store_true", help="Canary 1B v2, français imposé")
+    analyseur.add_argument("--echo", action="store_true", help="essai de la suppression d'écho, au casque")
     arguments = analyseur.parse_args()
+
+    if arguments.echo:
+        essai_echo(stt.STT())
+        return
 
     if arguments.canary:
         moteur = stt.STT(modele=stt.CanaryFrancais())
