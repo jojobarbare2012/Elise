@@ -138,6 +138,9 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   au-delà d'environ 0,45 s (portée de l'algorithme ; simulé à 0,8 s : 3,8 dB).
   Ajouté : `RETARD_REFERENCE_ECHO_MS` (retenue de la voix jouée) ; l'essai
   enregistre en mémoire, rejoue avec plusieurs retenues et conseille une valeur.
+  Second essai : avec 0 ms, passage 1 sans coupure ni phrase, passage 2 avec
+  coupure ; le conseil de 800 ms était faux (choisi sur les décibels) :
+  l'essai choisit maintenant sur la part de voix détectée.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.

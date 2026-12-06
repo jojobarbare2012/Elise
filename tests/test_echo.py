@@ -218,12 +218,20 @@ class TestWebRTC(unittest.TestCase):
 
 
 class TestChoixRetenue(unittest.TestCase):
-    def test_milieu_du_plateau(self):
+    def test_moins_de_voix_detectee(self):
         from services.essai_ecoute import choisir_retenue
 
-        reductions = {0: 5, 100: 4, 200: 4, 300: 60, 400: 62, 500: 63, 600: 63, 700: 66, 800: 17, 900: 6}
-        self.assertEqual(choisir_retenue(reductions), 500)
-        self.assertEqual(choisir_retenue({0: 40, 100: 41, 200: 8}), 100)
+        voix = {0: 0.30, 300: 0.0, 500: 0.0, 800: 0.12}
+        reductions = {0: 5, 300: 40, 500: 55, 800: 9}
+        self.assertEqual(choisir_retenue(voix, reductions, actuel=0), 500)
+
+    def test_reglage_actuel_garde_s_il_est_parmi_les_meilleurs(self):
+        """Premier essai de Jonathan : 0 ms marchait, 800 ms était conseillé à tort."""
+        from services.essai_ecoute import choisir_retenue
+
+        voix = {0: 0.0, 400: 0.0, 800: 0.05}
+        reductions = {0: 8, 400: 9, 800: 10}
+        self.assertEqual(choisir_retenue(voix, reductions, actuel=0), 0)
 
 
 class TestLecteur(unittest.TestCase):

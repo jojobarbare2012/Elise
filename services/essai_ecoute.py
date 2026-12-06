@@ -21,7 +21,8 @@ Essai de l'écoute (validation de l'étape 1.3), depuis la racine du projet.
         dizaine de secondes, deux fois (d'abord tu te tais, puis tu parles
         par-dessus elle). Le micro et la voix jouée sont gardés en mémoire,
         puis la suppression est rejouée avec plusieurs retenues de la voix
-        (casque Bluetooth : décalage long) : la meilleure est conseillée.
+        (casque Bluetooth : décalage long) : celle qui laisse le moins de
+        voix détectée pendant qu'Élise parle seule est conseillée.
         Pour chaque passage, ce que l'écoute en aurait fait : coupures et
         phrases entendues. Élise n'est pas coupée pour de vrai.
 
@@ -247,14 +248,34 @@ def rejouer(moteur, frequence_voix, enregistrement, retard_ms):
     return propres
 
 
-def choisir_retenue(reductions, tolerance_db=6.0):
+def part_de_voix(moteur, blocs):
+    """Part des blocs que le détecteur prend pour de la voix (ce qui coupe Élise)."""
+    reinitialiser = getattr(moteur.vad_model, "reset_states", None)
+
+    if reinitialiser:
+        reinitialiser()
+
+    voix = sum(
+        moteur.vad_model(stt.torch.from_numpy(bloc.squeeze()), moteur.frequence).item() > stt.SEUIL_VOIX
+        for bloc in blocs
+    )
+    return voix / max(1, len(blocs))
+
+
+def choisir_retenue(voix, reductions, actuel, tolerance=0.01):
     """
-    Le milieu des retenues presque aussi bonnes que la meilleure : de la
-    marge si la latence du casque varie un peu d'une fois à l'autre.
+    Le critère est ce qui compte pour Élise : le moins de voix détectée
+    pendant qu'elle parle seule (les décibels seuls trompent : premier
+    conseil faux, le 2026-12-06). Le réglage actuel est gardé s'il fait
+    partie des meilleurs ; sinon, parmi eux, la plus forte réduction.
     """
-    meilleure = max(reductions.values())
-    bonnes = sorted(retard for retard, valeur in reductions.items() if valeur >= meilleure - tolerance_db)
-    return bonnes[len(bonnes) // 2]
+    minimum = min(voix.values())
+    bonnes = [retard for retard, part in voix.items() if part <= minimum + tolerance]
+
+    if actuel in bonnes:
+        return actuel
+
+    return max(bonnes, key=lambda retard: reductions[retard])
 
 
 def essai_echo(moteur):
@@ -331,16 +352,26 @@ def essai_echo(moteur):
     print("\n[ESSAI] Recherche du décalage entre la voix jouée et le micro…")
     bruts_1 = [bloc for bloc, _ in enregistrements[0]]
     reductions = {}
+    parts = {}
 
     for retard in RETENUES_ESSAYEES_MS:
         propres = rejouer(moteur, voix.frequence, enregistrements[0], retard)
         reductions[retard] = niveau_db(bruts_1) - niveau_db(propres)
+        parts[retard] = part_de_voix(moteur, propres)
 
-    print("  retenue (ms) : " + "  ".join(f"{retard:>4}" for retard in reductions))
-    print("  écho réduit  : " + "  ".join(f"{valeur:4.0f}" for valeur in reductions.values()) + "  (dB)")
+    print(f"  sans suppression : voix détectée {part_de_voix(moteur, bruts_1) * 100:.0f} % du temps")
+    print("  retenue (ms)  : " + "  ".join(f"{retard:>4}" for retard in reductions))
+    print("  écho réduit   : " + "  ".join(f"{valeur:4.0f}" for valeur in reductions.values()) + "  (dB)")
+    print("  voix détectée : " + "  ".join(f"{part * 100:4.0f}" for part in parts.values()) + "  (%)")
 
-    meilleur = choisir_retenue(reductions)
     actuel = config.RETARD_REFERENCE_ECHO_MS
+
+    if actuel not in parts:
+        propres = rejouer(moteur, voix.frequence, enregistrements[0], actuel)
+        reductions[actuel] = niveau_db(bruts_1) - niveau_db(propres)
+        parts[actuel] = part_de_voix(moteur, propres)
+
+    meilleur = choisir_retenue(parts, reductions, actuel)
 
     for numero, (titre, _) in enumerate(passages, start=1):
         enregistrement = enregistrements[numero - 1]
@@ -365,8 +396,10 @@ def essai_echo(moteur):
         "passage 2, au moins une coupure et ta phrase reconnue."
     )
 
-    if meilleur != actuel and reductions[meilleur] - reductions[actuel] > 6:
+    if meilleur != actuel:
         print(f"Conseil : ajoute RETARD_REFERENCE_ECHO_MS = {meilleur} dans config_local.py.")
+    else:
+        print(f"Le réglage actuel ({actuel} ms) est parmi les meilleurs : rien à changer.")
 
 
 def main():
