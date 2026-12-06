@@ -73,7 +73,12 @@ class FauxFournisseur:
             if arret is None or not arret.wait(5):
                 raise AssertionError("ReponseLongue jamais coupée")
 
-            return TourModele(texte=tour.debut, arret="annule", modele=self._nom)
+            return TourModele(
+                texte=tour.debut,
+                arret="annule",
+                modele=self._nom,
+                usage=dict(self.usage) if self.usage is not None else None,
+            )
 
         if self.usage is not None:
             tour = copy.copy(tour)

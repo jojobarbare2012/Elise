@@ -220,8 +220,9 @@ Repères techniques utiles :
 - Une seule instance `Elise`, une seule réponse à la fois (`verrou_reponse`).
 - Pas de suppression d'écho : la conversation se fait **au casque**. Avec des
   haut-parleurs, Élise s'entend et se coupe elle-même.
-- Une réponse coupée n'est pas comptée dans le budget (l'API ne renvoie pas
-  les tokens d'un flux interrompu) : légère sous-estimation.
+- Une réponse coupée est comptée dans le budget par estimation : tokens
+  d'entrée exacts (début du flux), sortie estimée d'après le texte reçu ; la
+  réflexion invisible n'est pas comptée (légère sous-estimation).
 - Journaux : plus aucun module n'affiche le contenu des échanges ni des
   souvenirs, sauf en mode détaillé (`JOURNAUX_DETAILLES`, à activer dans
   `config_local.py`). Seule exception voulue : `python -m core.memoire`, lancé

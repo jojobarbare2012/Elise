@@ -460,6 +460,28 @@ class TestAnnulation(AvecCouche):
         self.assertTrue(reponse.annulee)
         self.assertEqual(len(self.conversation.requetes), 1)
 
+    def test_reponse_coupee_payante_comptee(self):
+        from tests.faux_modele import ReponseLongue
+        import threading
+
+        longue = ReponseLongue("Alors")
+        payant = FauxFournisseur([longue], payant=True,
+                                 usage={"output_tokens": 2_000_000}, nom="claude-haiku-5-5")
+        couche_modele = CoucheModele(
+            [], lambda nom, arguments: None,
+            conversation=payant, complexe=payant, secours=FauxFournisseur(),
+            compteur=self.compteur, prompt=PROMPT_TEST, horloge=lambda: MOMENT,
+        )
+        resultat = {}
+        fil = threading.Thread(target=lambda: resultat.update(r=couche_modele.repondre([], "m")))
+        fil.start()
+        self.assertTrue(longue.commencee.wait(2))
+        couche_modele.annuler()
+        fil.join(2)
+
+        self.assertTrue(resultat["r"].annulee)
+        self.assertAlmostEqual(resultat["r"].cout_dollars, 1.0)
+
     def test_annulation_oubliee_apres_la_reponse(self):
         self.conversation.tours += [tour_texte("Un."), tour_texte("Deux.")]
         self.couche.annuler()
@@ -781,6 +803,33 @@ class TestAnthropic(unittest.TestCase):
                 self.appeler(client)
 
         self.assertEqual(len(client.parametres), 1)
+
+    def test_reponse_coupee_comptee(self):
+        import threading
+
+        usage = mock.Mock()
+        usage.model_dump.return_value = {"input_tokens": 100, "cache_read_input_tokens": 3000, "output_tokens": 1}
+        debut = bloc(type="message_start", message=bloc(usage=usage))
+        arret = threading.Event()
+
+        class FluxCoupe(FauxFlux):
+            def __iter__(self):
+                yield debut
+                yield bloc(type="text", text="x" * 35)
+                arret.set()
+                yield bloc(type="text", text="jamais lu")
+
+        client = FauxClient([FluxCoupe([], None)])
+        fournisseur = anthropic_api.FournisseurAnthropic("claude-haiku-5-5", "low", client=client)
+        etat = fournisseur.nouvelle_conversation("S", [], "m", "C", [])
+
+        tour = fournisseur.appeler(etat, lambda m: None, arret=arret)
+
+        self.assertEqual(tour.arret, "annule")
+        self.assertEqual(tour.texte, "x" * 35)
+        self.assertEqual(tour.usage["input_tokens"], 100)
+        self.assertEqual(tour.usage["cache_read_input_tokens"], 3000)
+        self.assertEqual(tour.usage["output_tokens"], 10)
 
     def test_sonnet_avec_repli_serveur(self):
         client = FauxClient([FauxFlux([], message_final([bloc(type="text", text="OK")]))])

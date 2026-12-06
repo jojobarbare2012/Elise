@@ -27,6 +27,20 @@ _verrou_client = Lock()
 # fois après ce délai, si aucun texte n'est encore parti.
 DELAI_NOUVEL_ESSAI = 1.0
 
+# Réponse coupée : l'API ne renvoie pas le décompte final. Les tokens
+# d'entrée sont connus dès le début du flux ; ceux de sortie sont estimés
+# d'après le texte reçu (environ 3,5 caractères par token en français ; la
+# réflexion, invisible, n'est pas comptée).
+CARACTERES_PAR_TOKEN = 3.5
+
+
+def usage_coupe(usage_debut, morceaux):
+    usage = dict(usage_debut or {})
+    texte = "".join(morceaux)
+    usage["output_tokens"] = max(usage.get("output_tokens") or 0, round(len(texte) / CARACTERES_PAR_TOKEN))
+    return usage
+
+
 ARRETS = {
     "tool_use": "outils",
     "refusal": "refus",
@@ -227,6 +241,15 @@ class FournisseurAnthropic:
         while True:
             texte_emis = False
             morceaux = []
+            usage_debut = None
+
+            def coupe():
+                return TourModele(
+                    texte="".join(morceaux),
+                    arret="annule",
+                    modele=self.modele,
+                    usage=usage_coupe(usage_debut, morceaux) if usage_debut else None,
+                )
 
             try:
                 with self._ouvrir_flux(etat) as flux:
@@ -235,6 +258,9 @@ class FournisseurAnthropic:
                     for evenement in flux:
                         if annulee():
                             break
+
+                        if evenement.type == "message_start":
+                            usage_debut = evenement.message.usage.model_dump()
 
                         if evenement.type == "text" and evenement.text:
                             texte_emis = True
@@ -245,13 +271,13 @@ class FournisseurAnthropic:
                         final = flux.get_final_message()
 
                 if annulee():
-                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+                    return coupe()
 
                 break
 
             except ValueError:
                 if annulee():
-                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+                    return coupe()
 
                 # Arguments d'outil illisibles : on relance l'appel.
                 essais_json += 1
@@ -261,7 +287,7 @@ class FournisseurAnthropic:
 
             except anthropic.APIConnectionError as erreur:
                 if annulee():
-                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+                    return coupe()
 
                 # Réseau coupé ou délai dépassé : le secours répond tout de suite.
                 raise ErreurModeleIndisponible(type(erreur).__name__) from erreur
@@ -292,7 +318,7 @@ class FournisseurAnthropic:
             except Exception:
                 # Flux fermé par interrompre() pendant la lecture : pas une panne.
                 if annulee():
-                    return TourModele(texte="".join(morceaux), arret="annule", modele=self.modele)
+                    return coupe()
 
                 raise
 

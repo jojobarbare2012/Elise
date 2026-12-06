@@ -416,6 +416,8 @@ class Deroulement:
                 self.cloturer()
                 self.nombre_appels += 1
                 self.modele = tour.modele or fournisseur.nom()
+                # Une réponse coupée est payée aussi (estimation, voir anthropic_api).
+                self._compter(fournisseur, tour)
                 self._noter_coupure(tour.texte.strip())
                 return
 
