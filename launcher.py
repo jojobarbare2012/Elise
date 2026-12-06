@@ -219,8 +219,19 @@ else:
 processus_web = None
 
 if web_est_pret():
-    print("Le serveur web est déjà actif.")
-    print("[SETUP] web READY", flush=True)
+    # Un serveur resté ouvert tournerait avec l'ancien code après une mise à
+    # jour (piège rencontré deux fois pendant la phase 1) : on le remplace.
+    print("Un ancien serveur web tourne encore : arrêt.", flush=True)
+    arreter_port_web()
+
+    for _ in range(20):
+        if not web_est_pret():
+            break
+        time.sleep(0.5)
+
+if web_est_pret():
+    print("L'ancien serveur ne s'arrête pas.", flush=True)
+    print("[SETUP] web ERROR", flush=True)
 else:
     processus_web = lancer_web()
 
