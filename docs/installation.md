@@ -93,7 +93,14 @@ Sur une phrase courte, Parakeet entend parfois de l'anglais à la place de « É
 - Parle pendant qu'elle parle ou réfléchit : elle se tait et répond à ta nouvelle phrase.
 - **Casque obligatoire** : sans suppression d'écho, des haut-parleurs lui feraient entendre sa propre voix.
 
-Réglages dans `config.py` : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATION_S`, `SEUIL_INTERRUPTION_S`, `MOTS_REVEIL`.
+Réglages (dans `config_local.py`) : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATION_S`, `SEUIL_INTERRUPTION_S`, `MOTS_REVEIL`.
+
+**Étape 1.5 :**
+
+- **Phrase d'attente** : si sa réponse tarde plus d'une seconde, elle dit « Je regarde. », « Deux secondes. »…
+- **Mode muet** : « Élise, mute » (ou « silence », « tais-toi ») ; elle se tait mais écoute et répond à l'écran. « Élise, reviens » (ou « tu peux parler ») pour la voix. Même chose avec le bouton « Mode muet ».
+- **Nuit** (22 h – 7 h) : voix plus basse, débit normal, réponses brèves.
+- **Démarrage** : le cache du prompt et la mémoire sont préparés en arrière-plan pour que la première réponse soit plus rapide.
 
 ## 3. Lancement
 

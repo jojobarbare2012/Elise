@@ -1,6 +1,6 @@
 # Étape 1.5 — Finitions : plan proposé
 
-> **Statut : proposition de Claude, à valider par Jonathan.** Rien n'est codé. Rédigé le 2026-12-06 pendant la validation de 1.4, à partir du plan de la phase 1 (`plan.md`, section 4, points 11 à 13), du cahier des charges et des constats des étapes 1.1 à 1.4.
+> **Statut : choix faits par Jonathan le 2026-12-06, étape écrite.** Alertes de danger reportées ; mode muet par « Élise, mute / silence / tais-toi » et « Élise, reviens / tu peux parler », réponses à l'écran ; cache préchauffé puis gardé chaud ; mémoire préchargée. Les autres réglages sont ceux proposés ci-dessous. Version d'origine de la proposition : Rédigé le 2026-12-06 pendant la validation de 1.4, à partir du plan de la phase 1 (`plan.md`, section 4, points 11 à 13), du cahier des charges et des constats des étapes 1.1 à 1.4.
 
 ## 1. Objectif et validation
 

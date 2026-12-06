@@ -117,8 +117,16 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   entend de l'anglais), fenêtre de 30 s, « merci, c'est bon », interruption à
   300 ms avec fondu de 120 ms. Transcription jugée « très moyenne parfois » par
   Jonathan (micro d'entrée de gamme soupçonné).
-- Étape **1.5 (finitions)** : plan proposé dans `docs/phase1/etape_1_5.md`,
-  à valider (listes et réglages à trancher par Jonathan).
+- Étape **1.5 (finitions)** : écrite d'après les choix de Jonathan du
+  2026-12-06 (`docs/phase1/etape_1_5.md`) : phrase d'attente (1 s, tout de
+  suite pour Sonnet), mode muet (« Élise, mute / silence / tais-toi »,
+  « Élise, reviens / tu peux parler », bouton ; réponses à l'écran), voix de
+  nuit (22 h – 7 h : volume 50 %, débit normal, réponses brèves), cache du
+  prompt préchauffé puis gardé chaud, bge-m3 préchargé (~1 Go de VRAM), états
+  envoyés par WebSocket. **Alertes de danger reportées** (choix de Jonathan).
+  Reste à valider : journée type au casque.
+- Écho : avec le bon micro, la voix d'Élise s'entend à travers le casque
+  (2026-12-06) : risque d'auto-interruption, à traiter plus tard.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -175,6 +183,11 @@ Repères techniques utiles :
   (pour cette requête seulement) → `CoucheModele.repondre()` → découpage pour
   la voix (`SortieTexte` : `FiltreTTSCODE`, `extraire_segments_tts`) →
   mémorisation en thread.
+- **Finitions 1.5** : `core/moment.py` (heures de nuit) ; phrase d'attente et
+  mode muet dans `core/dialogue.py` ; voix de nuit dans `services/tts.py` et
+  `services/voix/pocket.py` (second état de voix au débit normal) ;
+  préchauffage et cache chaud dans `CoucheModele.prechauffer()` /
+  `garder_chaud()` ; `EtatElise.abonner()` pour les états en direct.
 - **Couche du modèle** (`services/modele/`) : seul point d'entrée vers un
   modèle de conversation. Prompt lu dans `docs/phase1/prompt_elise.md` (mis en
   cache) ; contexte du moment en message système après l'historique ;
