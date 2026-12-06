@@ -83,6 +83,8 @@ Essai en direct au micro (Ctrl+C pour arrêter) :
 
 Les erreurs de vocabulaire connues se corrigent dans `config.py` (`CORRECTIONS_VOCABULAIRE`).
 
+Sur une phrase courte, Parakeet entend parfois de l'anglais à la place de « Élise » (« It is. »). Un second modèle, **Canary 1B v2** (environ 1 Go, processeur, mémoire vive), réécoute alors la phrase en français imposé. Il ne sert qu'à ça : conversation fermée, phrase de moins de 2,5 s, sans « Élise » trouvé. Réglage : `SECOND_AVIS_REVEIL` dans `config.py`. Les deux modèles sont téléchargés par l'installeur.
+
 ## 2 quinquies. Conversation (au casque)
 
 - L'écoute démarre avec Élise. Le bouton « Mettre l'écoute en pause » ferme le micro.

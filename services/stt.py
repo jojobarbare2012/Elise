@@ -74,6 +74,30 @@ class TextePartiel:
             self._actif = False
 
 
+class CanaryFrancais:
+    """Canary 1B v2 avec le français imposé (il ne bascule pas en anglais)."""
+
+    def __init__(self):
+        import onnx_asr
+
+        debut = time.perf_counter()
+
+        try:
+            self.modele = onnx_asr.load_model(config.MODELE_STT_FRANCAIS, quantization="int8")
+            version = "int8"
+        except Exception as erreur:
+            print(f"[STT] Canary : pas de version int8 ({erreur!r}), version complète.", flush=True)
+            self.modele = onnx_asr.load_model(config.MODELE_STT_FRANCAIS)
+            version = "complète"
+
+        print(f"[STT] Canary ({version}) chargé en {time.perf_counter() - debut:.1f} s.", flush=True)
+
+    def recognize(self, audio, sample_rate):
+        return self.modele.recognize(
+            audio, sample_rate=sample_rate, language="fr", target_language="fr", pnc=True
+        )
+
+
 def texte_apres(resultat, debut_s):
     """Texte des seuls morceaux (tokens) prononcés après debut_s secondes."""
     if not resultat.tokens or not resultat.timestamps:
@@ -114,6 +138,9 @@ class STT:
         # Mesures de la dernière phrase (secondes), pour l'essai.
         self.derniere_mesure = None
 
+        # Second avis en français pour le réveil (voir charger_second_avis).
+        self.second_avis = None
+
         # Amorce en français (voir definir_amorce).
         self._amorce = None
         self._fin_amorce_s = 0.0
@@ -125,6 +152,20 @@ class STT:
             self.transcrire(np.zeros(self.frequence, dtype=np.float32))
 
         print(f"[STT] Écoute prête en {time.perf_counter() - debut:.1f} s.", flush=True)
+
+    def charger_second_avis(self, modele=None):
+        """Canary, pour réentendre « Élise » quand Parakeet l'a raté."""
+        self.second_avis = modele or CanaryFrancais()
+
+    def transcrire_en_francais(self, audio):
+        """Second avis : texte corrigé, ou None si Canary n'est pas chargé."""
+        if self.second_avis is None:
+            return None
+
+        debut = time.perf_counter()
+        texte = corriger((self.second_avis.recognize(audio, sample_rate=self.frequence) or "").strip())
+        print(f"[PERF] Second avis (Canary) : {time.perf_counter() - debut:.2f} s", flush=True)
+        return texte
 
     def definir_amorce(self, audio, frequence):
         """
@@ -225,6 +266,7 @@ class DetecteurPhrase:
     """
 
     def __init__(self, moteur, sur_texte_partiel=None, sur_debut=None, sur_parole_soutenue=None):
+        self.audio_phrase = None
         """
         sur_debut(instant) : Jonathan commence à parler (instant perf_counter
             du premier bloc de voix).
@@ -349,6 +391,8 @@ class DetecteurPhrase:
             self._transcrire()
 
         self.texte = corriger(self.texte_provisoire)
+        # Gardé pour un éventuel second avis, puis jeté avec la phrase suivante.
+        self.audio_phrase = np.concatenate(self.audio, axis=0).reshape(-1)
         apres_parole = time.perf_counter() - self.instant_derniere_voix
 
         self.moteur.derniere_mesure = {
@@ -370,6 +414,7 @@ class DetecteurPhrase:
         """Prêt pour la phrase suivante (écoute permanente)."""
         self.terminer()
         self.texte = None
+        self.audio_phrase = None
         self._reinitialiser()
 
 

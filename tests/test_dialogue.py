@@ -12,6 +12,8 @@ import time
 import unittest
 from unittest import mock
 
+import numpy as np
+
 from core import dialogue as module_dialogue
 from core.confirmation_vocale import ConfirmationVocale
 from core.dialogue import Dialogue, adresse_a_elise, est_fermeture, est_hesitation
@@ -223,6 +225,46 @@ class TestFenetre(AvecDialogue):
 
         partiels = [e["contenu"] for e in self.evenements if e["type"] == "transcription_partielle"]
         self.assertEqual(partiels, ["Élise, quelle"])
+
+
+class TestSecondAvis(AvecDialogue):
+    def setUp(self):
+        super().setUp()
+        self.appels_second_avis = []
+        self.reponse_second_avis = "Élise, quelle heure est-il ?"
+
+        def second_avis(audio):
+            self.appels_second_avis.append(len(audio))
+            return self.reponse_second_avis
+
+        self.dialogue.second_avis = second_avis
+        self.dialogue.frequence_audio = 16000
+
+    def test_elise_reentendue_sur_une_phrase_courte(self):
+        self.dialogue.sur_phrase("It is.", audio=np.zeros(16000, dtype=np.float32))
+
+        self.attendre_reponse(1)
+        self.assertEqual(self.assistant.messages, ["Élise, quelle heure est-il ?"])
+        self.assertEqual(self.appels_second_avis, [16000])
+
+    def test_toujours_ignoree_si_le_second_avis_ne_l_entend_pas(self):
+        self.reponse_second_avis = "Il est là."
+        self.dialogue.sur_phrase("It is.", audio=np.zeros(16000, dtype=np.float32))
+
+        time.sleep(0.05)
+        self.assertEqual(self.assistant.messages, [])
+
+    def test_pas_de_second_avis_inutile(self):
+        # Phrase longue : Parakeet reste en français, pas de second avis.
+        self.dialogue.sur_phrase("Tu viens manger ?", audio=np.zeros(16000 * 4, dtype=np.float32))
+        # Déjà adressée : rien à réentendre.
+        self.dialogue.sur_phrase("Élise, bonjour.", audio=np.zeros(8000, dtype=np.float32))
+        self.attendre_reponse(1)
+        # Conversation ouverte : tout est déjà traité.
+        self.dialogue.sur_phrase("Et demain ?", audio=np.zeros(8000, dtype=np.float32))
+        self.attendre_reponse(2)
+
+        self.assertEqual(self.appels_second_avis, [])
 
 
 class TestInterruption(AvecDialogue):

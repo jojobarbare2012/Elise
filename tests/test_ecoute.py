@@ -269,7 +269,8 @@ class TestEcoutePermanente(unittest.TestCase):
 
         with mock.patch.object(ecoute.sd, "InputStream", fabrique):
             permanente = ecoute.EcoutePermanente(
-                moteur, sur_debut=debuts.append, sur_phrase=phrases.append
+                moteur, sur_debut=debuts.append,
+                sur_phrase=lambda texte, audio: phrases.append(texte)
             )
             permanente.demarrer()
 

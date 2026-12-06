@@ -78,6 +78,8 @@ class Dialogue:
             callback_confirmation=None,
             confirmation_vocale=None,
             decouper=None,
+            second_avis=None,
+            frequence_audio=16000,
             horloge=time.monotonic,
     ):
         """
@@ -86,6 +88,8 @@ class Dialogue:
         envoyer_au_tts(phrase), callback_stream(morceau), callback_confirmation(texte) :
             comme pour Elise.repondre.
         decouper(texte) -> phrases, pour lire les questions de la mémoire.
+        second_avis(audio) -> texte : transcription en français imposé, pour
+            réentendre « Élise » sur une phrase courte (None : pas de second avis).
         """
         self.assistant = assistant
         self.tts = tts
@@ -95,6 +99,8 @@ class Dialogue:
         self.callback_confirmation = callback_confirmation
         self.confirmation_vocale = confirmation_vocale
         self.decouper = decouper or (lambda texte: [texte])
+        self.second_avis = second_avis
+        self.frequence_audio = frequence_audio
         self.horloge = horloge
 
         self.ecoute = None
@@ -155,8 +161,11 @@ class Dialogue:
         if self.conversation_ouverte or adresse_a_elise(texte):
             self.envoyer_evenement({"type": "transcription_partielle", "contenu": texte})
 
-    def sur_phrase(self, texte):
+    def sur_phrase(self, texte, audio=None):
         self._jonathan_parle = False
+
+        if not self.conversation_ouverte and not adresse_a_elise(texte):
+            texte = self._reentendre(texte, audio)
 
         if not texte or est_hesitation(texte):
             self._retour_au_repos()
@@ -188,6 +197,30 @@ class Dialogue:
         self._ouvrir()
         self.envoyer_evenement({"type": "transcription", "contenu": texte})
         self.lancer_reponse(texte)
+
+    def _reentendre(self, texte, audio):
+        """
+        Parakeet a pu entendre de l'anglais à la place de « Élise » sur une
+        phrase courte : second avis en français imposé (Canary).
+        """
+        if (
+                self.second_avis is None
+                or audio is None
+                or len(audio) / self.frequence_audio > config.DUREE_MAX_SECOND_AVIS_S
+        ):
+            return texte
+
+        try:
+            autre = self.second_avis(audio)
+        except Exception as erreur:
+            print("[DIALOGUE] Second avis impossible :", repr(erreur), flush=True)
+            return texte
+
+        if autre and adresse_a_elise(autre):
+            print("[DIALOGUE] « Élise » reconnu au second avis.", flush=True)
+            return autre
+
+        return texte
 
     def _retour_au_repos(self):
         if not self.elise_occupee():

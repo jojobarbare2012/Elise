@@ -5,7 +5,8 @@ pendant qu'Élise parle, et un fil annonce ce qu'il entend :
 - sur_debut(instant) : Jonathan commence à parler ;
 - sur_parole_soutenue(instant) : il parle depuis config.SEUIL_INTERRUPTION_S ;
 - sur_texte_partiel(texte) : texte provisoire ;
-- sur_phrase(texte) : phrase finie, transcrite et corrigée ("" si rien de clair).
+- sur_phrase(texte, audio) : phrase finie, transcrite et corrigée ("" si rien
+  de clair), avec son audio (en mémoire, pour un second avis éventuel).
 
 L'audio reste en mémoire (D100). En pause, le micro est fermé.
 """
@@ -115,8 +116,9 @@ class EcoutePermanente:
 
             if finie:
                 texte = detecteur.texte or ""
+                audio = detecteur.audio_phrase
                 detecteur.nouvelle_phrase()
-                self._relayer(self.sur_phrase)(texte)
+                self._relayer(self.sur_phrase)(texte, audio)
 
     @staticmethod
     def _relayer(callback):

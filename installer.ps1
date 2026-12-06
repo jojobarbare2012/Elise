@@ -60,6 +60,10 @@ Etape "Dépendances Python (requirements.txt, versions de constraints.txt)"
 & $Python -m pip install -r requirements.txt -c constraints.txt
 Executer "installation de requirements.txt"
 
+Etape "Modèles de l'écoute (Parakeet, Canary : environ 1,6 Go, une seule fois)"
+& $Python -c "import onnx_asr; import config; onnx_asr.load_model(config.MODELE_STT); onnx_asr.load_model(config.MODELE_STT_FRANCAIS, quantization='int8'); print('[INSTALL] Modèles de l''écoute prêts')"
+Executer "téléchargement des modèles de l'écoute"
+
 Etape "Connexion Hugging Face (voix clonée de Pocket TTS)"
 & $Python -c "import sys; from huggingface_hub import get_token; sys.exit(0 if get_token() else 1)"
 if ($LASTEXITCODE -ne 0) {

@@ -315,6 +315,14 @@ dialogue = Dialogue(
     decouper=decouper_pour_tts,
 )
 
+if stt.obtenir() is not None and config.SECOND_AVIS_REVEIL:
+    try:
+        stt.obtenir().charger_second_avis()
+        dialogue.second_avis = stt.obtenir().transcrire_en_francais
+        dialogue.frequence_audio = stt.obtenir().frequence
+    except Exception as erreur:
+        print("[WEB INIT] Second avis (Canary) indisponible :", repr(erreur), flush=True)
+
 if stt.obtenir() is not None:
     dialogue.ecoute = EcoutePermanente(
         stt.obtenir(),

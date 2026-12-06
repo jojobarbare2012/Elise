@@ -194,7 +194,7 @@ def main():
     arguments = analyseur.parse_args()
 
     if arguments.canary:
-        moteur = stt.STT(modele=CanaryFrancais())
+        moteur = stt.STT(modele=stt.CanaryFrancais())
         essai_enregistrements(moteur, arguments.dossier)
         return
 
@@ -223,32 +223,6 @@ def main():
         essai_micro(moteur)
     else:
         essai_enregistrements(moteur, arguments.dossier)
-
-
-class CanaryFrancais:
-    """Canary 1B v2 avec le français imposé (pas de bascule en anglais)."""
-
-    def __init__(self):
-        import time as horloge
-
-        import onnx_asr
-
-        debut = horloge.perf_counter()
-
-        try:
-            self.modele = onnx_asr.load_model(config.MODELE_STT_FRANCAIS, quantization="int8")
-            version = "int8"
-        except Exception as erreur:
-            print(f"[ESSAI] Pas de version int8 ({erreur!r}), version complète.")
-            self.modele = onnx_asr.load_model(config.MODELE_STT_FRANCAIS)
-            version = "complète"
-
-        print(f"[ESSAI] Canary ({version}) chargé en {horloge.perf_counter() - debut:.1f} s.")
-
-    def recognize(self, audio, sample_rate):
-        return self.modele.recognize(
-            audio, sample_rate=sample_rate, language="fr", target_language="fr", pnc=True
-        )
 
 
 def amorcer(moteur):

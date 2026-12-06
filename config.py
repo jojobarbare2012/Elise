@@ -129,10 +129,15 @@ AMORCE_ACTIVE = False
 AMORCE_FRANCAIS = "Bon, je t'écoute."
 DUREE_MAX_AMORCE_S = 4.0
 
-# Piste suivante (à mesurer) : Canary 1B v2, à qui on peut imposer le
-# français, pour les phrases courtes. Essai :
-# python -m services.essai_ecoute --canary
+# Second avis pour le réveil : Canary 1B v2, à qui on impose le français.
+# Essai du 2026-12-04 (python -m services.essai_ecoute --canary) : moins
+# précis que Parakeet (23,5 % d'erreur contre 15,7 %) et 5 fois plus lent,
+# mais il entend « Élise » là où Parakeet entend de l'anglais. Il ne sert
+# donc qu'à une chose : conversation fermée, phrase courte, et Parakeet n'y a
+# pas trouvé « Élise ». Sur le processeur, en mémoire vive (~1 à 2 Go).
 MODELE_STT_FRANCAIS = "nemo-canary-1b-v2"
+SECOND_AVIS_REVEIL = True
+DUREE_MAX_SECOND_AVIS_S = 2.5
 
 # Silence qui marque la fin d'une phrase (1,3 s dans la V0).
 FIN_DE_PHRASE_S = 0.5
