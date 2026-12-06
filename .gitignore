@@ -22,6 +22,9 @@ data/liste_tache.json
 
 .env
 
+# Réglages personnels (voir config_local.exemple.py)
+config_local.py
+
 # Dépendances Node (restaurées par `npm install` via package-lock.json)
 node_modules/
 

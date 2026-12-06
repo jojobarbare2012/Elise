@@ -683,9 +683,16 @@ class Elise:
 
                 return texte_confirmation
 
+        debut_memoire = time.perf_counter()
         contexte_memoire = self._recuperer_contexte_memoire(
             message,
             message_precedent
+        )
+        # Au premier message, bge-m3 est chargé dans la carte graphique : une
+        # des causes possibles de la première réponse lente (à mesurer).
+        print(
+            f"[PERF] Mémoire : {time.perf_counter() - debut_memoire:.2f} s",
+            flush=True
         )
 
         self.etat.changer("THINKING")

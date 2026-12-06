@@ -284,3 +284,17 @@ PRIX_MODELES = {
 # mémoire, résultats d'outils), seulement leur taille. True seulement pour
 # diagnostiquer un bug, puis remettre False.
 JOURNAUX_DETAILLES = False
+
+
+# ------------------------------------------------------------
+# Réglages personnels
+# ------------------------------------------------------------
+
+# config_local.py (jamais suivi par Git) remplace les valeurs ci-dessus, par
+# exemple JOURNAUX_DETAILLES = True le temps d'un diagnostic. Modifier ce
+# fichier-ci bloquerait les mises à jour (git pull). Modèle :
+# config_local.exemple.py.
+try:
+    from config_local import *  # noqa: F401,F403
+except ImportError:
+    pass

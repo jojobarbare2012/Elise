@@ -111,6 +111,12 @@ Le serveur n'écoute que sur la machine locale (`127.0.0.1`) : il n'est pas joig
 
 ## 4. Configuration
 
+**Pour changer un réglage, ne modifie pas `config.py`** : copie `config_local.exemple.py` en `config_local.py` et mets-y tes valeurs. Ce fichier n'est jamais envoyé sur GitHub et ne bloque pas `git pull`.
+
+```powershell
+Copy-Item config_local.exemple.py config_local.py
+```
+
 Tout est dans `config.py` ; aucun secret n'y est écrit :
 
 - chemins, hôte et port du serveur ;

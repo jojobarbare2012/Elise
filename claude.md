@@ -163,6 +163,8 @@ Repères techniques utiles :
 - **Configuration** : `config.py` (chemins absolus, hôte et port du serveur,
   modèles, budget, taille de l'historique). Les modules lisent ces valeurs au
   lieu de les écrire en dur. Clé API dans `.env` (jamais suivi par Git).
+  Réglages personnels de Jonathan dans `config_local.py` (non suivi, modèle
+  `config_local.exemple.py`) : ne pas lui faire modifier `config.py`.
 
 - **`Elise.repondre()`** : journal → historique tronqué par paquets →
   confirmation mémoire en attente → souvenirs ajoutés au message de Jonathan
