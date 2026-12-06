@@ -111,10 +111,16 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
     connexion à l'API et chargement de bge-m3 au premier message. Pistes :
     préchauffage au démarrage (requête `max_tokens: 0`, bge-m3 chargé) ;
     mesurer d'abord quelle part domine.
-- Étape **1.4 (conversation)** : écrite (écoute permanente dès le lancement,
-  bouton de pause, réveil par « Élise », fenêtre de 30 s, « merci, c'est bon »,
-  interruption à 300 ms de parole). Reste à valider au casque : conversation
-  de cinq minutes sans bouton, interruption mesurée (`[PERF] Interruption`).
+- Étape **1.4 (conversation)** : écrite et testée au casque (écoute
+  permanente dès le lancement, bouton de pause, réveil par « Élise », fenêtre
+  de 30 s, « merci, c'est bon », interruption à 300 ms avec fondu de 120 ms).
+  Corrigé après essais : réveil raté sur les phrases courtes (Parakeet entend
+  de l'anglais : « It is. ») → nom reconnu par ressemblance, « Élise » seul
+  ouvre la conversation, et second avis de Canary 1B v2 en français imposé
+  (amorce en français essayée puis désactivée, résultat mitigé). Reste à
+  valider : réveil après « merci, c'est bon », conversation de cinq minutes.
+- Étape **1.5 (finitions)** : plan proposé dans `docs/phase1/etape_1_5.md`,
+  à valider (listes et réglages à trancher par Jonathan).
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
