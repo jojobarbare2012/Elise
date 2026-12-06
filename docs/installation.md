@@ -98,7 +98,7 @@ Sur une phrase courte, Parakeet entend parfois de l'anglais à la place de « É
   .venv\Scripts\python.exe -m services.essai_ecoute --echo
   ```
 
-  Élise parle deux fois une dizaine de secondes : d'abord tu te tais, puis tu parles par-dessus elle. Attendu : au premier passage, aucune coupure ni phrase « avec suppression » ; au second, au moins une coupure et ta phrase reconnue.
+  Élise parle deux fois une dizaine de secondes : d'abord tu te tais, puis tu parles par-dessus elle. L'essai ne la coupe pas pour de vrai : il compte ce que l'écoute aurait fait. Il cherche aussi le décalage entre la voix jouée et le micro (long avec un casque Bluetooth) et, si besoin, conseille une ligne `RETARD_REFERENCE_ECHO_MS = …` à mettre dans `config_local.py`. Attendu avec la bonne valeur : au premier passage, aucune coupure ni phrase ; au second, au moins une coupure et ta phrase reconnue.
 
 Réglages (dans `config_local.py`) : `ECOUTE_AU_DEMARRAGE`, `FENETRE_CONVERSATION_S`, `SEUIL_INTERRUPTION_S`, `MOTS_REVEIL`, `SUPPRESSION_ECHO`.
 

@@ -19,8 +19,11 @@ Essai de l'écoute (validation de l'étape 1.3), depuis la racine du projet.
     python -m services.essai_ecoute --echo
         Suppression d'écho, au casque, volume habituel : Élise parle une
         dizaine de secondes, deux fois (d'abord tu te tais, puis tu parles
-        par-dessus elle). Pour chaque passage, ce que l'écoute en aurait fait
-        sans puis avec la suppression : coupures et phrases entendues.
+        par-dessus elle). Le micro et la voix jouée sont gardés en mémoire,
+        puis la suppression est rejouée avec plusieurs retenues de la voix
+        (casque Bluetooth : décalage long) : la meilleure est conseillée.
+        Pour chaque passage, ce que l'écoute en aurait fait : coupures et
+        phrases entendues. Élise n'est pas coupée pour de vrai.
 
 Les enregistrements restent sur le PC : rien n'est envoyé ni écrit.
 """
@@ -217,12 +220,48 @@ def analyser_echo(moteur, blocs):
     return len(coupures), [phrase for phrase in phrases if phrase]
 
 
+RETENUES_ESSAYEES_MS = tuple(range(0, 1600, 100))
+
+
+def niveau_db(blocs):
+    audio = np.concatenate(blocs).reshape(-1)
+    return 10 * np.log10(np.mean(audio ** 2) + 1e-12)
+
+
+def rejouer(moteur, frequence_voix, enregistrement, retard_ms):
+    """
+    Rejoue la suppression sur un passage enregistré (micro et son joué, dans
+    l'ordre d'arrivée), avec une retenue donnée. Tout reste en mémoire.
+    """
+    from services.echo import SuppresseurEcho
+
+    nettoyeur = SuppresseurEcho(moteur.frequence, frequence_voix, retard_ms=retard_ms)
+    propres = []
+
+    for bloc, joue in enregistrement:
+        for morceau in joue:
+            nettoyeur.reference(morceau)
+
+        propres.append(nettoyeur.nettoyer(bloc))
+
+    return propres
+
+
+def choisir_retenue(reductions, tolerance_db=6.0):
+    """
+    Le milieu des retenues presque aussi bonnes que la meilleure : de la
+    marge si la latence du casque varie un peu d'une fois à l'autre.
+    """
+    meilleure = max(reductions.values())
+    bonnes = sorted(retard for retard, valeur in reductions.items() if valeur >= meilleure - tolerance_db)
+    return bonnes[len(bonnes) // 2]
+
+
 def essai_echo(moteur):
     import queue
 
     import sounddevice as sd
 
-    from services.echo import SuppresseurEcho
     from services.voix.lecture import LecteurAudio
     from services.voix.pocket import charger_moteur, synthetiser
 
@@ -236,30 +275,40 @@ def essai_echo(moteur):
     duree = len(phrase) / voix.frequence
     lecteur = LecteurAudio(voix.frequence)
     lecteur.demarrer()
-    suppresseur = SuppresseurEcho(moteur.frequence, voix.frequence)
-    lecteur.sur_son = suppresseur.reference
+    joue = []
+    lecteur.sur_son = lambda audio: joue.append(np.array(audio, dtype=np.float32))
+
+    try:
+        entree = sd.query_devices(kind="input")["name"]
+        sortie = sd.query_devices(kind="output")["name"]
+        print(f"\n[ESSAI] Micro : {entree}\n[ESSAI] Sortie : {sortie}")
+    except Exception:
+        pass
 
     passages = (
         ("Élise parle seule", "Reste silencieux pendant qu'elle parle."),
         ("tu parles par-dessus elle",
          "Parle par-dessus elle, par exemple « attends, stop, j'ai une question »."),
     )
+    enregistrements = []
 
     print(f"\n[ESSAI] Casque sur les oreilles, volume habituel. Élise parle {duree:.0f} s par passage.")
+    print("[ESSAI] L'essai ne la coupe pas pour de vrai : il compte ce que l'écoute aurait fait.")
 
     for numero, (titre, consigne) in enumerate(passages, start=1):
         input(f"\n[ESSAI] Passage {numero} : {consigne} Entrée pour commencer.")
         file = queue.Queue()
-        bruts, propres = [], []
+        enregistrement = []
 
         def recevoir(entree, nombre, infos, statut):
             file.put(entree.copy())
 
         with sd.InputStream(samplerate=moteur.frequence, channels=1, dtype="float32",
-                            blocksize=moteur.taille_bloc, callback=recevoir):
-            suppresseur.vider()
+                            blocksize=moteur.taille_bloc, callback=recevoir) as flux:
+            latence_micro = flux.latency
+            lu = len(joue)
             lecteur.ajouter(phrase)
-            fin = time.perf_counter() + duree + 1.5
+            fin = time.perf_counter() + duree + 2.0
 
             while time.perf_counter() < fin:
                 try:
@@ -267,29 +316,57 @@ def essai_echo(moteur):
                 except queue.Empty:
                     continue
 
-                bruts.append(bloc)
-                propres.append(suppresseur.nettoyer(bloc))
+                # Ce qui a été joué depuis le bloc précédent, dans l'ordre.
+                arrive = len(joue)
+                enregistrement.append((bloc, joue[lu:arrive]))
+                lu = arrive
 
-        print(f"\n=== Passage {numero} : {titre} ===")
-
-        for nom, blocs in (("sans suppression", bruts), ("avec suppression", propres)):
-            coupures, entendues = analyser_echo(moteur, blocs)
-            texte = " | ".join(f"« {phrase} »" for phrase in entendues) or "rien"
-            print(f"{nom:>17} : {coupures} coupure(s) ; entendu : {texte}")
-
-        if numero == 1 and bruts:
-            def niveau(blocs):
-                audio = np.concatenate(blocs).reshape(-1)
-                return 10 * np.log10(np.mean(audio ** 2) + 1e-12)
-
-            print(f"Écho réduit de {niveau(bruts) - niveau(propres):.1f} dB "
-                  "(niveau du micro pendant qu'Élise parle).")
+        enregistrements.append(enregistrement)
+        print(f"[ESSAI] Passage {numero} enregistré (latence annoncée : sortie "
+              f"{(lecteur.latence_sortie or 0) * 1000:.0f} ms, micro {latence_micro * 1000:.0f} ms).")
 
     lecteur.arreter()
+
+    # Retenue de la voix jouée : on essaie plusieurs valeurs sur le passage 1.
+    print("\n[ESSAI] Recherche du décalage entre la voix jouée et le micro…")
+    bruts_1 = [bloc for bloc, _ in enregistrements[0]]
+    reductions = {}
+
+    for retard in RETENUES_ESSAYEES_MS:
+        propres = rejouer(moteur, voix.frequence, enregistrements[0], retard)
+        reductions[retard] = niveau_db(bruts_1) - niveau_db(propres)
+
+    print("  retenue (ms) : " + "  ".join(f"{retard:>4}" for retard in reductions))
+    print("  écho réduit  : " + "  ".join(f"{valeur:4.0f}" for valeur in reductions.values()) + "  (dB)")
+
+    meilleur = choisir_retenue(reductions)
+    actuel = config.RETARD_REFERENCE_ECHO_MS
+
+    for numero, (titre, _) in enumerate(passages, start=1):
+        enregistrement = enregistrements[numero - 1]
+        bruts = [bloc for bloc, _ in enregistrement]
+        print(f"\n=== Passage {numero} : {titre} ===")
+
+        versions = [("sans suppression", bruts)]
+        versions.append((f"retenue {actuel} ms (réglage actuel)",
+                         rejouer(moteur, voix.frequence, enregistrement, actuel)))
+
+        if meilleur != actuel:
+            versions.append((f"retenue {meilleur} ms (conseillée)",
+                             rejouer(moteur, voix.frequence, enregistrement, meilleur)))
+
+        for nom, blocs in versions:
+            coupures, entendues = analyser_echo(moteur, blocs)
+            texte = " | ".join(f"« {phrase} »" for phrase in entendues) or "rien"
+            print(f"{nom:>34} : {coupures} coupure(s) ; entendu : {texte}")
+
     print(
-        "\nAttendu : passage 1, aucune coupure ni phrase avec la suppression ; "
+        "\nAttendu, avec la bonne retenue : passage 1, aucune coupure ni phrase ; "
         "passage 2, au moins une coupure et ta phrase reconnue."
     )
+
+    if meilleur != actuel and reductions[meilleur] - reductions[actuel] > 6:
+        print(f"Conseil : ajoute RETARD_REFERENCE_ECHO_MS = {meilleur} dans config_local.py.")
 
 
 def main():

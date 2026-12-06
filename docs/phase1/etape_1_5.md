@@ -76,6 +76,7 @@ REPOS, ÉCOUTE, RÉFLEXION, PAROLE, MUET, plus « conversation ouverte », envoy
 - **Mesures hors ligne** (voix d'Élise en écho simulé, autre voix pour Jonathan) : l'écho n'est plus jamais pris pour de la voix (72 % du temps sans suppression, 0 % avec) ; la voix de Jonathan, pendant qu'Élise parle, reste détectée presque autant qu'avant si l'écho est modéré (84 % → 79 %), nettement moins s'il est très fort (84 % → 40 %).
 - **Filet de sécurité** : une phrase entendue pendant qu'Élise parle, ou dans les 3 s qui suivent, et qui reprend 60 % de ses mots dans l'ordre (ou une de ses phrases entière, pour 1 ou 2 mots) est ignorée. Les commandes (muet, reprise, « merci, c'est bon ») passent avant.
 - **Essai au casque** : `python -m services.essai_ecoute --echo`.
+- **Premier essai au casque** : écho très fort (toute sa phrase transcrite sans suppression), réduit de 3 dB seulement. Hors ligne, l'algorithme rattrape seul un décalage jusqu'à environ 0,45 s et s'effondre au-delà (0,8 s simulé : 3,8 dB ; avec une retenue de 0,5 s : 64 dB). D'où `RETARD_REFERENCE_ECHO_MS` : la voix jouée est retenue avant la comparaison. L'essai garde le micro et la voix en mémoire, rejoue avec des retenues de 0 à 1,5 s et conseille le milieu des bonnes valeurs.
 - **Phrase d'attente à 1,5 s** : à 1 s, mémoire (0,2 à 0,3 s) et Haiku (0,8 à 1 s) la dépassaient presque toujours ; elle passait avant chaque réponse.
 
 ## 3. Hors 1.5

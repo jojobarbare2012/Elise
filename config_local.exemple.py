@@ -15,6 +15,8 @@ ici (il est aussi écrit dans interfaces/static/loading.html).
 # SEUIL_INTERRUPTION_S = 0.4
 # Sans suppression d'écho (pour comparer, au casque seulement) :
 # SUPPRESSION_ECHO = False
+# Valeur conseillée par l'essai python -m services.essai_ecoute --echo :
+# RETARD_REFERENCE_ECHO_MS = 300
 
 # Voix :
 # VITESSE_VOIX = 1.10

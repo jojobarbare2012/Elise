@@ -133,6 +133,11 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   ignorée). Hors ligne, sur écho simulé : écho jamais pris pour de la voix,
   voix de Jonathan gardée si l'écho reste modéré (moins bien si l'écho est très
   fort). Reste à mesurer au casque : `python -m services.essai_ecoute --echo`.
+  Premier essai au casque : écho très fort (Parakeet transcrivait toute sa
+  phrase), réduit de 3 dB seulement. Cause probable : décalage sortie → micro
+  au-delà d'environ 0,45 s (portée de l'algorithme ; simulé à 0,8 s : 3,8 dB).
+  Ajouté : `RETARD_REFERENCE_ECHO_MS` (retenue de la voix jouée) ; l'essai
+  enregistre en mémoire, rejoue avec plusieurs retenues et conseille une valeur.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -199,7 +204,8 @@ Repères techniques utiles :
   bloc joué (silence compris) à `SuppresseurEcho.reference()` ;
   `EcoutePermanente` passe chaque bloc du micro par `nettoyer()` avant le
   détecteur (tranches de 10 ms, référence à 24 kHz et micro à 16 kHz sans
-  conversion, 10 ms de retard). Filet : `GestionnaireTTS.phrases_recentes()`
+  conversion, 10 ms de retard ; retenue `RETARD_REFERENCE_ECHO_MS` gardée en
+  réserve en permanence). Filet : `GestionnaireTTS.phrases_recentes()`
   et `est_echo()` dans `core/dialogue.py`, appliqué après les commandes.
 - **Couche du modèle** (`services/modele/`) : seul point d'entrée vers un
   modèle de conversation. Prompt lu dans `docs/phase1/prompt_elise.md` (mis en

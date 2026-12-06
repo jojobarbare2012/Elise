@@ -7,7 +7,10 @@ répond à ce qu'elle vient de dire.
 Moteur : l'annulation d'écho de WebRTC (AEC3), par la bibliothèque LiveKit
 (locale, sans connexion). Le lecteur audio donne une copie exacte de ce qu'il
 joue (la « référence ») ; le micro est nettoyé par tranches de 10 ms.
-L'algorithme trouve seul le décalage entre la sortie et le micro.
+L'algorithme trouve seul le décalage entre la sortie et le micro, jusqu'à
+environ 0,45 s ; au-delà (casque Bluetooth, longue chaîne audio), la
+référence est retenue de config.RETARD_REFERENCE_ECHO_MS (mesuré par
+python -m services.essai_ecoute --echo).
 
 Tout reste en mémoire (D100) : rien n'est écrit sur le disque.
 """
@@ -34,7 +37,7 @@ class SuppresseurEcho:
     tests), créé avec LiveKit si absent.
     """
 
-    def __init__(self, frequence_micro, frequence_voix, apm=None, cadre=None):
+    def __init__(self, frequence_micro, frequence_voix, apm=None, cadre=None, retard_ms=None):
         if apm is None:
             from livekit import rtc
 
@@ -53,9 +56,13 @@ class SuppresseurEcho:
         # Référence : remplie par la carte son, vidée par le fil d'écoute.
         self._verrou = Lock()
         self._reference = deque()
-        self._reference_restante = np.zeros(0, dtype=np.float32)
-        self._max_reference = int(frequence_voix * config.REFERENCE_ECHO_MAX_S)
         self._taille_reference = 0
+        # Retenue : les dernières `retard_ms` de référence restent en réserve
+        # (du silence au départ), la voix jouée est comparée plus tard.
+        self.retard_ms = config.RETARD_REFERENCE_ECHO_MS if retard_ms is None else retard_ms
+        self._taille_retenue = int(frequence_voix * self.retard_ms / 1000)
+        self._max_reference = int(frequence_voix * config.REFERENCE_ECHO_MAX_S) + self._taille_retenue
+        self._reference_restante = self._retenue()
 
         # Micro : ce qui n'a pas encore fait une tranche entière, et une
         # tranche de silence d'avance pour rendre des blocs de même taille
@@ -91,7 +98,7 @@ class SuppresseurEcho:
         entree = np.concatenate([self._micro_restant, bloc.reshape(-1).astype(np.float32)])
         nombre = len(entree) // self._tranche_micro
         reference = self._prendre_reference()
-        tranches_voix = len(reference) // self._tranche_voix
+        tranches_voix = max(0, len(reference) - self._taille_retenue) // self._tranche_voix
         donnees = 0
         nettoye = []
 
@@ -113,7 +120,8 @@ class SuppresseurEcho:
             self._apm.process_stream(tranche)
             nettoye.append(np.frombuffer(tranche.data, dtype=np.int16).astype(np.float32) / 32767)
 
-        # Référence pas encore utilisée (moins d'une tranche) : gardée pour la suite.
+        # Référence pas encore utilisée (la retenue, plus moins d'une
+        # tranche) : gardée pour la suite.
         self._remettre_reference(reference[donnees * self._tranche_voix:])
         self._micro_restant = entree[nombre * self._tranche_micro:]
 
@@ -133,9 +141,12 @@ class SuppresseurEcho:
         with self._verrou:
             self._reference.clear()
             self._taille_reference = 0
-            self._reference_restante = np.zeros(0, dtype=np.float32)
+            self._reference_restante = self._retenue()
 
         self._a_vider = True
+
+    def _retenue(self):
+        return np.zeros(self._taille_retenue, dtype=np.float32)
 
     def _remettre_a_zero_micro(self):
         self._micro_restant = np.zeros(0, dtype=np.float32)

@@ -220,8 +220,12 @@ SEUIL_INTERRUPTION_S = 0.3
 # répondait à elle-même. Essai : python -m services.essai_ecoute --echo
 SUPPRESSION_ECHO = True
 # Décalage de départ entre la sortie et le micro ; l'algorithme trouve seul
-# le vrai décalage.
+# le vrai décalage, jusqu'à environ 0,45 s.
 DELAI_ECHO_MS = 100
+# Au-delà (casque Bluetooth, longue chaîne audio), la voix jouée est retenue
+# de ce temps avant d'être comparée au micro. Valeur conseillée par l'essai
+# --echo ; à mettre dans config_local.py.
+RETARD_REFERENCE_ECHO_MS = 0
 # Référence gardée au plus (micro en pause pendant qu'Élise parle).
 REFERENCE_ECHO_MAX_S = 0.5
 

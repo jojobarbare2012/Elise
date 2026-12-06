@@ -91,6 +91,22 @@ class TestSuppresseur(unittest.TestCase):
 
         self.assertEqual(sum(1 for appel in apm.appels if appel[0] == "sortie"), 2)
 
+    def test_retenue_de_la_reference(self):
+        apm = FauxAPM()
+        nettoyeur = echo.SuppresseurEcho(16000, 24000, apm=apm, cadre=FauxCadre, retard_ms=100)
+        joue = 0
+
+        # 100 ms de retenue : les 10 premières tranches données sont du silence,
+        # puis la voix arrive, avec 100 ms de retard sur sa lecture.
+        for _ in range(6):
+            nettoyeur.reference(np.ones(768, dtype=np.float32))
+            joue += 768
+            nettoyeur.nettoyer(np.zeros((512, 1), dtype=np.float32))
+
+        sorties = [appel for appel in apm.appels if appel[0] == "sortie"]
+        self.assertEqual(len(sorties), (joue - 2400) // 240 + 10)
+        self.assertEqual(nettoyeur._taille_retenue, 2400)
+
     def test_la_voix_jouee_est_retiree(self):
         nettoyeur = suppresseur()
         sortie = None
@@ -173,6 +189,41 @@ class TestWebRTC(unittest.TestCase):
             return 10 * np.log10(np.mean(audio ** 2) + 1e-12)
 
         self.assertGreater(niveau(micro[: len(sortie)][fin]) - niveau(sortie[fin]), 10.0)
+
+    def test_decalage_long_rattrape_par_la_retenue(self):
+        """Casque Bluetooth : 0,8 s de décalage, hors de portée sans retenue."""
+        generateur = np.random.default_rng(1)
+        duree = 6.0
+        temps = np.arange(int(24000 * duree)) / 24000
+        voix = (np.sin(2 * np.pi * 180 * temps) + 0.5 * np.sin(2 * np.pi * 360 * temps))
+        voix *= (np.sin(2 * np.pi * 3 * temps) > -0.3)
+        voix = (0.3 * voix + 0.02 * generateur.normal(size=len(voix))).astype(np.float32)
+        micro = voix[::3].repeat(2)[: int(16000 * duree)]
+        micro = 0.2 * np.concatenate([np.zeros(int(0.8 * 16000), np.float32), micro])[: int(16000 * duree)]
+
+        def reduction(retard_ms):
+            nettoyeur = echo.SuppresseurEcho(16000, 24000, retard_ms=retard_ms)
+            sorties = []
+
+            for numero in range(len(micro) // 512):
+                nettoyeur.reference(voix[numero * 768:(numero + 1) * 768])
+                sorties.append(nettoyeur.nettoyer(micro[numero * 512:(numero + 1) * 512].reshape(-1, 1)))
+
+            sortie = np.concatenate(sorties).reshape(-1)
+            fin = slice(len(sortie) * 2 // 3, None)
+            avant = micro[: len(sortie)][fin]
+            return 10 * np.log10(np.mean(avant ** 2) / (np.mean(sortie[fin] ** 2) + 1e-12))
+
+        self.assertGreater(reduction(500) - reduction(0), 10.0)
+
+
+class TestChoixRetenue(unittest.TestCase):
+    def test_milieu_du_plateau(self):
+        from services.essai_ecoute import choisir_retenue
+
+        reductions = {0: 5, 100: 4, 200: 4, 300: 60, 400: 62, 500: 63, 600: 63, 700: 66, 800: 17, 900: 6}
+        self.assertEqual(choisir_retenue(reductions), 500)
+        self.assertEqual(choisir_retenue({0: 40, 100: 41, 200: 8}), 100)
 
 
 class TestLecteur(unittest.TestCase):
