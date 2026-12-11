@@ -10,6 +10,13 @@ ici (il est aussi écrit dans interfaces/static/loading.html).
 # Journaux détaillés le temps d'un diagnostic (texte des échanges visible) :
 # JOURNAUX_DETAILLES = True
 
+# Rapidité (étape 1.6), à comparer avec python -m services.rapport_perf :
+# FIN_DE_PHRASE_S = 0.35
+# MEMOIRE_ANTICIPEE = False
+# PREMIER_MORCEAU_A_LA_VIRGULE = False
+# AUDIO_WASAPI = False
+# REFLEXION_CONVERSATION = False
+
 # Conversation :
 # FENETRE_CONVERSATION_S = 45
 # SEUIL_INTERRUPTION_S = 0.4

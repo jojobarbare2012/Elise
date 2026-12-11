@@ -163,9 +163,12 @@ def convertir_historique(historique):
 class FournisseurAnthropic:
     payant = True
 
-    def __init__(self, modele, effort, max_tokens=16000, replis=False, client=None):
+    def __init__(self, modele, effort, max_tokens=16000, replis=False, client=None, reflexion=True):
         self.modele = modele
         self.effort = effort
+        # Réflexion adaptative (True) ou désactivée (False : Haiku 5.5 la
+        # refuse au-dessus de l'effort « high »). Étape 1.6, à mesurer.
+        self.reflexion = reflexion
         self.max_tokens = max_tokens
         # Sonnet 5.5 : en cas de refus, le serveur relance lui-même la
         # requête sur un autre modèle (testé en phase 0).
@@ -204,7 +207,7 @@ class FournisseurAnthropic:
             system=etat["systeme"],
             tools=etat["outils"],
             messages=etat["messages"],
-            thinking={"type": "adaptive"},
+            thinking=self._reflexion(),
             output_config={"effort": self.effort},
             cache_control={"type": "ephemeral"},
         )
@@ -236,11 +239,14 @@ class FournisseurAnthropic:
             }],
             tools=outils,
             messages=[{"role": "user", "content": "Préchauffage."}],
-            thinking={"type": "adaptive"},
+            thinking=self._reflexion(),
             output_config={"effort": self.effort},
         )
 
         return reponse.usage.model_dump()
+
+    def _reflexion(self):
+        return {"type": "adaptive"} if self.reflexion else {"type": "disabled"}
 
     def interrompre(self):
         """Ferme le flux en cours (appelé depuis un autre fil, à l'annulation)."""

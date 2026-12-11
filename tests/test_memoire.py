@@ -51,6 +51,10 @@ class BaseTemporaire(unittest.TestCase):
 
         if self.embeddings_simules:
             self.simuler(memoire, "generer_embedding", faux_embedding)
+            self.simuler(
+                memoire, "generer_embeddings_requetes",
+                lambda textes: [faux_embedding(f"{memoire.PREFIXE_REQUETE}{texte}") for texte in textes],
+            )
 
         memoire.initialiser_memoire()
 

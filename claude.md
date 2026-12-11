@@ -148,6 +148,16 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   l'essai choisit maintenant sur la part de voix détectée. Journée type
   ensuite : plus de bouts d'écho transcrits, filet jamais déclenché, toutes les
   coupures venaient de Jonathan (retenue 0 ms).
+- Étape **1.6 (validation)** : plan validé le 2026-12-11
+  (`docs/phase1/etape_1_6.md`). Choix de Jonathan : l'état « Réflexion » à
+  l'écran vaut signal pour « elle signale qu'elle réfléchit » ; **pas de
+  comparaison avec la V0** ; leviers de rapidité essayés dans 1.6. Point de
+  départ estimé : ~1,9 s entre la fin de la phrase et la voix (objectif : moins
+  d'une seconde). Écrits : mesure de bout en bout (`[PERF] Réponse entendue`,
+  résumé `python -m services.rapport_perf`), mémoire en un seul appel à Ollama
+  et anticipée sur le texte provisoire, premier morceau à la virgule, WASAPI,
+  réflexion de Haiku réglable (`python -m services.modele.essai_latence`).
+  Reste : séance de mesure au casque, puis `docs/phase1/validation.md`.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
@@ -217,6 +227,12 @@ Repères techniques utiles :
   conversion, 10 ms de retard ; retenue `RETARD_REFERENCE_ECHO_MS` gardée en
   réserve en permanence). Filet : `GestionnaireTTS.phrases_recentes()`
   et `est_echo()` dans `core/dialogue.py`, appliqué après les commandes.
+- **Rapidité 1.6** : chronométrage dans `Dialogue._noter_premier_son()`
+  (départ `EcoutePermanente.fin_parole`, arrivée `GestionnaireTTS.sur_premier_son`) ;
+  `Elise.preparer_memoire()` appelé par `Dialogue.sur_texte_partiel()` (phrase
+  adressée seulement), résultat repris par `_prendre_memoire_preparee()` si la
+  phrase finale est proche ; `couper_premier_morceau()` dans `SortieTexte` ;
+  `services/audio.py` (WASAPI, repli MME) ; `FournisseurAnthropic(reflexion=…)`.
 - **Couche du modèle** (`services/modele/`) : seul point d'entrée vers un
   modèle de conversation. Prompt lu dans `docs/phase1/prompt_elise.md` (mis en
   cache) ; contexte du moment en message système après l'historique ;

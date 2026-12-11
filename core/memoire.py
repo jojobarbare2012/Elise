@@ -871,6 +871,22 @@ def generer_embedding_requete(texte: str):
         f"{PREFIXE_REQUETE}{texte}"
     )
 
+
+def generer_embeddings_requetes(textes):
+    """
+    Plusieurs requêtes en un seul appel à Ollama (étape 1.6 : deux appels
+    l'un après l'autre coûtaient environ 0,2 s avant chaque réponse).
+    /api/embed renvoie des vecteurs normalisés : sans effet sur la
+    similarité cosinus utilisée ici.
+    """
+    reponse = ollama.embed(
+        model=MODELE_EMBEDDING,
+        input=[f"{PREFIXE_REQUETE}{texte}" for texte in textes],
+        keep_alive=DUREE_MAINTIEN_EMBEDDING,
+    )
+
+    return list(reponse["embeddings"])
+
 def similarite_cosinus(a, b):
     produit_scalaire = sum(x * y for x, y in zip(a, b))
 
@@ -891,10 +907,7 @@ def trouver_souvenirs_similaires(nouveau_contenu, message_precedent=None):
     if message_precedent:
         requetes.append(f"{message_precedent} {nouveau_contenu}")
 
-    embeddings_requetes = [
-        generer_embedding_requete(requete)
-        for requete in requetes
-    ]
+    embeddings_requetes = generer_embeddings_requetes(requetes)
     souvenirs = lister_souvenirs_actifs()
 
     candidats = []

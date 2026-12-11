@@ -10,7 +10,9 @@ from .memoire import (
     appliquer_modification_en_attente,
     annuler_modification_en_attente
 )
-from threading import Thread, Lock
+from threading import Thread, Lock, Condition
+from difflib import SequenceMatcher
+import config
 
 from services.modele import CoucheModele, decrire_outils, tronquer_historique
 
@@ -96,6 +98,32 @@ def construire_texte_confirmation(confirmation):
         f"Nouvelle information : « {nouveau} ». "
         "Je mets à jour ma mémoire ?"
     )
+
+def couper_premier_morceau(buffer, taille_min=None):
+    """
+    Début de la réponse, avant toute fin de phrase : coupé à la première
+    virgule (ou « ; », « : ») après taille_min caractères, pour que la voix
+    parte plus tôt (étape 1.6). Renvoie (morceau, reste) ; morceau vide si
+    rien à couper (la découpe habituelle s'en charge).
+    """
+    taille_min = config.TAILLE_MIN_PREMIER_MORCEAU if taille_min is None else taille_min
+
+    for position, caractere in enumerate(buffer):
+        if caractere in ".!?\n":
+            # Une phrase finit avant : découpe habituelle.
+            return "", buffer
+
+        if (
+                caractere in ",;:"
+                and position + 1 >= taille_min
+                # Le caractère suivant doit être arrivé : « 3,5 » n'est pas une pause.
+                and position + 1 < len(buffer)
+                and buffer[position + 1].isspace()
+        ):
+            return buffer[:position + 1].strip(), buffer[position + 1:].lstrip()
+
+    return "", buffer
+
 
 def decouper_pour_tts(texte):
     """Découpe un texte complet, hors streaming, en phrases pour le TTS."""
@@ -314,6 +342,8 @@ class SortieTexte:
         self.filtre_code = FiltreTTSCODE()
         self.buffer_phrase = ""
         self.premier_morceau = True
+        # Rien encore envoyé à la voix (premier morceau à la virgule, 1.6).
+        self.rien_dit = True
 
     def texte(self, morceau):
         morceau = nettoyer_morceau(morceau)
@@ -331,9 +361,20 @@ class SortieTexte:
             self.callback_stream(morceau)
 
         self.buffer_phrase += self.filtre_code.traiter(morceau)
-        segments, self.buffer_phrase = extraire_segments_tts(self.buffer_phrase)
+        segments = []
+
+        if self.rien_dit and config.PREMIER_MORCEAU_A_LA_VIRGULE:
+            premier, self.buffer_phrase = couper_premier_morceau(self.buffer_phrase)
+
+            if premier:
+                segments.append(premier)
+
+        suite, self.buffer_phrase = extraire_segments_tts(self.buffer_phrase)
+        segments += suite
 
         for segment in segments:
+            self.rien_dit = False
+
             if self.callback:
                 self.callback(segment)
 
@@ -342,10 +383,21 @@ class SortieTexte:
         self.buffer_phrase += self.filtre_code.flush()
 
         if self.buffer_phrase.strip() and self.callback:
+            self.rien_dit = False
             self.callback(self.buffer_phrase.strip())
 
         self.buffer_phrase = ""
         self.filtre_code = FiltreTTSCODE()
+
+
+def textes_proches(a, b):
+    """Deux transcriptions de la même phrase (provisoire et finale) ?"""
+    mots_a, mots_b = re.findall(r"\w+", a.lower()), re.findall(r"\w+", b.lower())
+
+    if not mots_a or not mots_b:
+        return False
+
+    return SequenceMatcher(None, mots_a, mots_b).ratio() >= config.SEUIL_MEMOIRE_ANTICIPEE
 
 
 class Elise:
@@ -365,6 +417,14 @@ class Elise:
         self.etat = EtatElise()
         # dans Elise.__init__
         self.debut_reponse = None
+        # Durée de la dernière recherche dans la mémoire (mesure de 1.6).
+        self.duree_memoire = None
+        # Recherche anticipée sur le texte provisoire (étape 1.6) : une
+        # seule à la fois ; la plus récente demande attend son tour.
+        self._preparation = Condition()
+        self._texte_a_preparer = None
+        self._en_preparation = None
+        self._memoire_preparee = None
         # Une seule réponse à la fois (vocal, PC, téléphone).
         self.verrou_reponse = Lock()
         self._reponse_en_cours = False
@@ -422,6 +482,89 @@ class Elise:
                 return message["content"]
 
         return None
+
+    # ------------------------------------------------------------
+    # Recherche anticipée (étape 1.6)
+    # ------------------------------------------------------------
+
+    def preparer_memoire(self, texte):
+        """
+        Lance la recherche dans la mémoire sur le texte provisoire, pendant
+        que Jonathan parle encore. Sans attente : un fil s'en charge.
+        """
+        if not config.MEMOIRE_ANTICIPEE or not texte or not texte.strip():
+            return
+
+        demande = (texte, self._dernier_message_jonathan())
+
+        with self._preparation:
+            self._texte_a_preparer = demande
+
+            if self._en_preparation is not None:
+                return
+
+            self._en_preparation = demande
+
+        Thread(target=self._preparer, daemon=True).start()
+
+    def _preparer(self):
+        while True:
+            with self._preparation:
+                demande = self._en_preparation
+                self._texte_a_preparer = None if self._texte_a_preparer == demande else self._texte_a_preparer
+
+            texte, precedent = demande
+
+            try:
+                contexte = self._recuperer_contexte_memoire(texte, precedent)
+                resultat = (texte, precedent, contexte)
+            except Exception as erreur:
+                print("[MEMOIRE] Recherche anticipée impossible :", type(erreur).__name__, flush=True)
+                resultat = None
+
+            with self._preparation:
+                if resultat is not None:
+                    self._memoire_preparee = resultat
+
+                suivante = self._texte_a_preparer
+                self._texte_a_preparer = None
+                self._en_preparation = suivante
+                self._preparation.notify_all()
+
+                if suivante is None:
+                    return
+
+    def _prendre_memoire_preparee(self, message, message_precedent):
+        """
+        (True, contexte) : résultat d'une recherche anticipée sur un texte
+        assez proche du message, avec le même message précédent ; sinon
+        (False, None). Attend une recherche en cours seulement si elle porte
+        sur un tel texte.
+        """
+        if not config.MEMOIRE_ANTICIPEE:
+            return False, None
+
+        def convient(demande):
+            return (
+                demande is not None
+                and demande[1] == message_precedent
+                and textes_proches(demande[0], message)
+            )
+
+        with self._preparation:
+            if convient(self._en_preparation):
+                self._preparation.wait_for(
+                    lambda: not convient(self._en_preparation),
+                    timeout=config.ATTENTE_MAX_MEMOIRE_ANTICIPEE_S,
+                )
+
+            preparee = self._memoire_preparee
+            self._memoire_preparee = None
+
+        if preparee is not None and convient(preparee[:2]):
+            return True, preparee[2]
+
+        return False, None
 
     def _recuperer_contexte_memoire(self, message, message_precedent=None):
         socle = lister_socle()
@@ -582,6 +725,7 @@ class Elise:
         with self.verrou_reponse:
             self.couche.nouvelle_reponse()
             self._reponse_en_cours = True
+            self.duree_memoire = None
 
             try:
                 return self._repondre(
@@ -684,14 +828,21 @@ class Elise:
                 return texte_confirmation
 
         debut_memoire = time.perf_counter()
-        contexte_memoire = self._recuperer_contexte_memoire(
-            message,
-            message_precedent
-        )
+        trouvee, preparee = self._prendre_memoire_preparee(message, message_precedent)
+
+        if trouvee:
+            contexte_memoire = preparee
+            print("[MEMOIRE] Recherche faite pendant que tu parlais.", flush=True)
+        else:
+            contexte_memoire = self._recuperer_contexte_memoire(
+                message,
+                message_precedent
+            )
         # Au premier message, bge-m3 est chargé dans la carte graphique : une
         # des causes possibles de la première réponse lente (à mesurer).
+        self.duree_memoire = time.perf_counter() - debut_memoire
         print(
-            f"[PERF] Mémoire : {time.perf_counter() - debut_memoire:.2f} s",
+            f"[PERF] Mémoire : {self.duree_memoire:.2f} s",
             flush=True
         )
 

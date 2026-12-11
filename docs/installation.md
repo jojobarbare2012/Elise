@@ -165,6 +165,20 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 
 - **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
 
+## 7 bis. Mesurer la rapidité (étape 1.6)
+
+Après une séance, **avant de relancer Élise** (le journal est remplacé à chaque lancement) :
+
+```powershell
+.venv\Scripts\python.exe -m services.rapport_perf
+```
+
+Il résume les lignes `[PERF] Réponse entendue …` (de la fin de ta phrase au son entendu, par étape) et les interruptions. Réglages à comparer, dans `config_local.py` : `FIN_DE_PHRASE_S`, `MEMOIRE_ANTICIPEE`, `PREMIER_MORCEAU_A_LA_VIRGULE`, `AUDIO_WASAPI`, `REFLEXION_CONVERSATION`. Pour la réflexion de Haiku, un essai à part compare les deux réglages (moins d'un centime) :
+
+```powershell
+.venv\Scripts\python.exe -m services.modele.essai_latence
+```
+
 ## 8. Vérifier une installation neuve (validation des étapes 1.0 à 1.4)
 
 1. Cloner le dépôt dans un nouveau dossier.

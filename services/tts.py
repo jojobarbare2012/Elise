@@ -110,6 +110,9 @@ class GestionnaireTTS:
 
         self.callback_debut_lecture = None
         self.callback_fin_lecture = None
+        # sur_premier_son(instant) : chaque fois que le son repart après un
+        # silence (instant perf_counter, latence de sortie non comprise).
+        self.sur_premier_son = None
 
         # Dernières mesures, en secondes (pour l'essai et les journaux).
         self.mesures = {"premier_son": [], "coupure": []}
@@ -277,6 +280,12 @@ class GestionnaireTTS:
                         f"[PERF] Premier son : {debut_son - attente:.3f}s",
                         flush=True
                     )
+
+                if self.sur_premier_son is not None:
+                    try:
+                        self.sur_premier_son(debut_son)
+                    except Exception as erreur:
+                        print("[TTS] Erreur de callback :", repr(erreur), flush=True)
 
                 if not parle:
                     parle = True

@@ -238,6 +238,32 @@ SEUIL_FILET_ECHO = 0.6
 
 
 # ------------------------------------------------------------
+# Rapidité (étape 1.6) : leviers essayés pour la réponse en moins d'une seconde
+# ------------------------------------------------------------
+
+# Mémoire cherchée sur le texte provisoire, pendant que Jonathan parle : si la
+# phrase finale est assez proche (proportion de mots communs), le résultat
+# sert tel quel. Seulement pour une phrase adressée à Élise.
+MEMOIRE_ANTICIPEE = True
+SEUIL_MEMOIRE_ANTICIPEE = 0.85
+ATTENTE_MAX_MEMOIRE_ANTICIPEE_S = 0.5
+
+# Premier morceau de la réponse envoyé à la voix dès une virgule (au moins
+# ce nombre de caractères), sans attendre la fin de la phrase.
+PREMIER_MORCEAU_A_LA_VIRGULE = True
+TAILLE_MIN_PREMIER_MORCEAU = 25
+
+# Réflexion de Haiku pour la conversation : True = adaptative (validé en
+# phase 0), False = désactivée (possible à l'effort bas). À comparer avec
+# python -m services.modele.essai_latence avant de changer.
+REFLEXION_CONVERSATION = True
+
+# Sous Windows, son et micro par WASAPI (latence de quelques dizaines de ms)
+# au lieu de MME (environ 100 ms annoncés). Repli automatique sur MME si le
+# périphérique refuse.
+AUDIO_WASAPI = True
+
+# ------------------------------------------------------------
 # Finitions (étape 1.5)
 # ------------------------------------------------------------
 

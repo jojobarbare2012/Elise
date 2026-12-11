@@ -137,6 +137,7 @@ class CoucheModele:
             "conversation": conversation or FournisseurAnthropic(
                 config.MODELE_CONVERSATION,
                 config.EFFORT_CONVERSATION,
+                reflexion=config.REFLEXION_CONVERSATION,
             ),
             "complexe": complexe or FournisseurAnthropic(
                 config.MODELE_COMPLEXE,

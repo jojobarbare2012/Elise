@@ -145,7 +145,12 @@ class Dialogue:
         self._verrou = Lock()
 
         # Mesures, pour les tests et les journaux.
-        self.mesures = {"interruption": []}
+        self.mesures = {"interruption": [], "reponse": []}
+        # Chronométrage de la réponse en cours (étape 1.6).
+        self._chrono = None
+
+        if hasattr(tts, "sur_premier_son"):
+            tts.sur_premier_son = self._noter_premier_son
 
         Thread(target=self._veille, daemon=True).start()
 
@@ -231,12 +236,20 @@ class Dialogue:
             self.interrompre(instant)
 
     def sur_texte_partiel(self, texte):
-        # Rien à l'écran tant qu'on ne sait pas que c'est pour Élise.
+        # Rien à l'écran (ni recherche) tant qu'on ne sait pas que c'est pour Élise.
         if self.conversation_ouverte or adresse_a_elise(texte):
             self.envoyer_evenement({"type": "transcription_partielle", "contenu": texte})
 
+            # Étape 1.6 : la mémoire est cherchée pendant que Jonathan parle.
+            preparer = getattr(self.assistant, "preparer_memoire", None)
+
+            if preparer is not None:
+                preparer(texte)
+
     def sur_phrase(self, texte, audio=None):
         self._jonathan_parle = False
+        texte_pret = time.perf_counter()
+        fin_parole = getattr(self.ecoute, "fin_parole", None)
 
         if not self.conversation_ouverte and not adresse_a_elise(texte):
             texte = self._reentendre(texte, audio)
@@ -292,7 +305,7 @@ class Dialogue:
 
         self._ouvrir()
         self.envoyer_evenement({"type": "transcription", "contenu": texte})
-        self.lancer_reponse(texte)
+        self.lancer_reponse(texte, fin_parole=fin_parole, texte_pret=texte_pret)
 
     def _est_echo(self, texte):
         recentes = getattr(self.tts, "phrases_recentes", None)
@@ -352,8 +365,15 @@ class Dialogue:
 
         self.envoyer_evenement({"type": "interruption"})
 
-    def lancer_reponse(self, texte):
+    def lancer_reponse(self, texte, fin_parole=None, texte_pret=None):
         precedent = self._fil_reponse
+        chrono = {
+            "fin": fin_parole,
+            "texte_pret": texte_pret,
+            "premiere_phrase": None,
+            "mesuree": False,
+        }
+        self._chrono = chrono
 
         def travail():
             # Après une coupure, la réponse précédente s'arrête vite.
@@ -372,6 +392,10 @@ class Dialogue:
 
             def dire(phrase):
                 texte_recu.set()
+
+                if chrono["premiere_phrase"] is None:
+                    chrono["premiere_phrase"] = time.perf_counter()
+
                 self._dire(phrase)
 
             self._lancer_phrase_attente(texte, texte_recu, finie)
@@ -398,6 +422,41 @@ class Dialogue:
 
         self._fil_reponse = Thread(target=travail, daemon=True)
         self._fil_reponse.start()
+
+    def _noter_premier_son(self, instant):
+        """
+        Premier son de la réponse : mesure de bout en bout, de la fin de la
+        parole de Jonathan (latence du micro comprise) au son entendu
+        (latence de la sortie comprise). Le son d'une phrase d'attente, parti
+        avant la première phrase de la réponse, n'est pas compté.
+        """
+        chrono = self._chrono
+
+        if (
+                chrono is None
+                or chrono["mesuree"]
+                or chrono["fin"] is None
+                or chrono["texte_pret"] is None
+                or chrono["premiere_phrase"] is None
+                or instant < chrono["premiere_phrase"]
+        ):
+            return
+
+        chrono["mesuree"] = True
+        lecteur = getattr(self.tts, "lecteur", None)
+        entendu = instant + (getattr(lecteur, "latence_sortie", None) or 0.0)
+
+        etapes = {
+            "écoute": chrono["texte_pret"] - chrono["fin"],
+            "mémoire": getattr(self.assistant, "duree_memoire", None) or 0.0,
+        }
+        etapes["modèle"] = chrono["premiere_phrase"] - chrono["texte_pret"] - etapes["mémoire"]
+        etapes["voix"] = entendu - chrono["premiere_phrase"]
+        total = entendu - chrono["fin"]
+
+        self.mesures["reponse"].append({"total": total, **etapes})
+        detail = ", ".join(f"{nom} {duree:.2f}" for nom, duree in etapes.items())
+        print(f"[PERF] Réponse entendue {total:.2f} s après la fin de ta parole ({detail})", flush=True)
 
     def _lancer_phrase_attente(self, message, texte_recu, finie):
         """

@@ -324,8 +324,10 @@ def essai_echo(moteur):
         def recevoir(entree, nombre, infos, statut):
             file.put(entree.copy())
 
-        with sd.InputStream(samplerate=moteur.frequence, channels=1, dtype="float32",
-                            blocksize=moteur.taille_bloc, callback=recevoir) as flux:
+        from services.audio import ouvrir_flux
+
+        with ouvrir_flux(sd.InputStream, entree=True, samplerate=moteur.frequence, channels=1,
+                         dtype="float32", blocksize=moteur.taille_bloc, callback=recevoir) as flux:
             latence_micro = flux.latency
             lu = len(joue)
             lecteur.ajouter(phrase)

@@ -19,6 +19,7 @@ from threading import Event, Lock, Thread
 
 import sounddevice as sd
 
+from services.audio import ouvrir_flux
 from services.stt import DetecteurPhrase
 
 
@@ -31,6 +32,10 @@ class EcoutePermanente:
         self.sur_parole_soutenue = sur_parole_soutenue
         self.sur_texte_partiel = sur_texte_partiel
         self.sur_phrase = sur_phrase
+
+        # Instant (perf_counter) où Jonathan a fini de parler, latence du
+        # micro retirée : départ de la mesure de bout en bout (étape 1.6).
+        self.fin_parole = None
 
         self._active = Event()
         self._file = queue.Queue()
@@ -52,7 +57,9 @@ class EcoutePermanente:
     def demarrer(self):
         with self._verrou:
             if self._flux is None:
-                self._flux = sd.InputStream(
+                self._flux = ouvrir_flux(
+                    sd.InputStream,
+                    entree=True,
                     samplerate=self.moteur.frequence,
                     channels=1,
                     dtype="float32",
@@ -66,7 +73,10 @@ class EcoutePermanente:
 
             self._active.set()
 
-        print("[ECOUTE] Micro ouvert, écoute permanente.", flush=True)
+        print(
+            f"[ECOUTE] Micro ouvert, écoute permanente (latence {self._latence_micro() * 1000:.0f} ms).",
+            flush=True
+        )
 
     def pause(self):
         with self._verrou:
@@ -127,8 +137,14 @@ class EcoutePermanente:
             if finie:
                 texte = detecteur.texte or ""
                 audio = detecteur.audio_phrase
+                fin = detecteur.instant_derniere_voix
                 detecteur.nouvelle_phrase()
+                self.fin_parole = None if fin is None else fin - self._latence_micro()
                 self._relayer(self.sur_phrase)(texte, audio)
+
+    def _latence_micro(self):
+        latence = getattr(self._flux, "latency", None)
+        return latence if isinstance(latence, (int, float)) else 0.0
 
     @staticmethod
     def _relayer(callback):

@@ -39,7 +39,11 @@ class LecteurAudio:
     def demarrer(self):
         import sounddevice as sd
 
-        self._flux = sd.OutputStream(
+        from services.audio import ouvrir_flux
+
+        self._flux = ouvrir_flux(
+            sd.OutputStream,
+            entree=False,
             samplerate=self.frequence,
             channels=1,
             dtype="float32",
