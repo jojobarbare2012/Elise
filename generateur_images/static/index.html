@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Aucune ressource extérieure : tout est servi depuis le PC. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'">
+<title>Générateur d'images local</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Générateur d'images <span class="discret">100 % local</span></h1>
+  <div id="statut-systeme">
+    <span id="verrou" class="pastille">Verrou réseau…</span>
+    <span id="gpu" class="pastille">GPU…</span>
+  </div>
+</header>
+
+<main>
+  <aside id="reglages">
+    <section>
+      <h2>Modèle</h2>
+      <label>Modèle
+        <select id="modele"></select>
+      </label>
+      <p id="remarque-modele" class="remarque"></p>
+      <label>VAE
+        <select id="vae"><option value="">Celui du modèle</option></select>
+      </label>
+      <div class="ligne">
+        <label>Précision
+          <select id="precision">
+            <option value="auto">Auto</option>
+            <option value="fp16">fp16</option>
+            <option value="bf16">bf16</option>
+            <option value="fp32">fp32 (lent)</option>
+          </select>
+        </label>
+        <label>Mémoire
+          <select id="memoire">
+            <option value="gpu">Tout sur le GPU</option>
+            <option value="delestage">Délestage CPU (économe)</option>
+            <option value="sequentiel">Séquentiel (très économe, lent)</option>
+          </select>
+        </label>
+      </div>
+      <div class="ligne boutons">
+        <button id="btn-charger" class="principal">Charger</button>
+        <button id="btn-decharger">Décharger</button>
+        <button id="btn-actualiser" title="Relire les dossiers">Actualiser</button>
+      </div>
+      <p id="modele-charge" class="remarque"></p>
+    </section>
+
+    <section>
+      <h2>Texte</h2>
+      <label>Prompt
+        <textarea id="prompt" rows="5" placeholder="Décris l'image (en anglais, la plupart des modèles comprennent mieux)"></textarea>
+      </label>
+      <label>Prompt négatif
+        <textarea id="negatif" rows="3" placeholder="Ce que tu ne veux pas voir"></textarea>
+      </label>
+    </section>
+
+    <section>
+      <h2>Réglages</h2>
+      <label>Format
+        <select id="format">
+          <option value="">Personnalisé</option>
+          <option value="512x512">512 × 512 (SD 1.5)</option>
+          <option value="512x768">512 × 768 (SD 1.5 portrait)</option>
+          <option value="768x512">768 × 512 (SD 1.5 paysage)</option>
+          <option value="1024x1024">1024 × 1024</option>
+          <option value="832x1216">832 × 1216 (portrait)</option>
+          <option value="1216x832">1216 × 832 (paysage)</option>
+          <option value="896x1152">896 × 1152</option>
+          <option value="1152x896">1152 × 896</option>
+          <option value="768x1344">768 × 1344 (téléphone)</option>
+          <option value="1344x768">1344 × 768 (16:9)</option>
+        </select>
+      </label>
+      <div class="ligne">
+        <label>Largeur <input id="largeur" type="number" min="64" max="2048" step="8" value="1024"></label>
+        <label>Hauteur <input id="hauteur" type="number" min="64" max="2048" step="8" value="1024"></label>
+        <button id="btn-inverser" title="Inverser largeur et hauteur" class="petit">⇄</button>
+      </div>
+      <label>Pas <output id="v-pas">30</output>
+        <input id="pas" type="range" min="1" max="150" value="30">
+      </label>
+      <label>CFG (fidélité au prompt) <output id="v-cfg">7</output>
+        <input id="cfg" type="range" min="0" max="20" step="0.5" value="7">
+      </label>
+      <label>Échantillonneur
+        <select id="echantillonneur"><option>Par défaut</option></select>
+      </label>
+      <div class="ligne">
+        <label>Graine
+          <input id="graine" type="number" value="-1" title="-1 = au hasard">
+        </label>
+        <button id="btn-hasard" class="petit" title="Graine au hasard (-1)">Hasard</button>
+        <button id="btn-reprendre-graine" class="petit" title="Reprendre la graine de la dernière image">Dernière</button>
+      </div>
+      <div class="ligne">
+        <label>Nombre d'images <input id="nombre" type="number" min="1" max="16" value="1"></label>
+        <label>Clip skip <input id="clip_skip" type="number" min="0" max="12" value="0" title="0 = défaut ; 2 est courant pour les modèles anime / Pony"></label>
+      </div>
+      <label class="case"><input id="tuilage_vae" type="checkbox"> Tuilage du VAE (grandes images, moins de VRAM)</label>
+      <label id="bloc-vrai-cfg" class="cache">Vrai CFG (FLUX, active le prompt négatif ; 1 = désactivé)
+        <input id="vrai_cfg" type="number" min="1" max="10" step="0.5" value="1">
+      </label>
+    </section>
+
+    <section>
+      <h2>LoRA</h2>
+      <div id="liste-loras"></div>
+      <button id="btn-ajouter-lora">Ajouter un LoRA</button>
+    </section>
+
+    <section>
+      <h2>Image vers image</h2>
+      <label class="case"><input id="img2img" type="checkbox"> Partir d'une image</label>
+      <div id="bloc-img2img" class="cache">
+        <input id="fichier-source" type="file" accept="image/*">
+        <img id="apercu-source" alt="">
+        <label>Force (0 = image d'origine, 1 = refaite) <output id="v-force">0.6</output>
+          <input id="force" type="range" min="0.05" max="1" step="0.05" value="0.6">
+        </label>
+      </div>
+    </section>
+  </aside>
+
+  <section id="resultat">
+    <div class="barre-actions">
+      <button id="btn-generer" class="principal grand">Générer <span class="discret">(Ctrl+Entrée)</span></button>
+      <button id="btn-annuler" class="grand" disabled>Annuler</button>
+    </div>
+    <div id="progression"><div id="barre"></div></div>
+    <p id="message">Chargement…</p>
+    <p id="erreur" class="erreur"></p>
+
+    <div id="vue">
+      <img id="image-principale" alt="">
+      <div id="infos-image" class="cache">
+        <pre id="texte-reglages"></pre>
+        <div class="ligne boutons">
+          <button id="btn-reutiliser">Réutiliser ces réglages</button>
+          <button id="btn-source">Utiliser comme image de départ</button>
+          <a id="lien-ouvrir" target="_blank"><button>Ouvrir</button></a>
+          <button id="btn-supprimer" class="danger">Supprimer</button>
+        </div>
+      </div>
+    </div>
+
+    <h2>Galerie <span class="discret" id="compte-galerie"></span></h2>
+    <div id="galerie"></div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

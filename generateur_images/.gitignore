@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+
+# Modèles, LoRA, VAE et images : volumineux et personnels, jamais sur GitHub.
+modeles/*
+!modeles/.gitkeep
+loras/*
+!loras/.gitkeep
+vae/*
+!vae/.gitkeep
+sorties/*
+!sorties/.gitkeep

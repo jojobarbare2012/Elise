@@ -1,0 +1,31 @@
+# Dépendances du générateur d'images (environnement à part : .venv,
+# dans ce dossier, pour ne pas toucher à celui d'Élise).
+#
+# torch n'est pas listé ici : il s'installe à part, depuis l'index de PyTorch
+# (version CUDA 12.8, nécessaire pour la RTX 5070 Ti). Voir installer.ps1.
+#
+# transformers est figé à 5.5.4 : à partir de 5.6, la structure de CLIP
+# change et diffusers 0.43 plante sur le « clip skip » (SD 1.5).
+# Ne pas installer le paquet « kernels » : il est incompatible avec cette
+# version et sert à télécharger du code depuis Internet.
+
+diffusers==0.43.0
+transformers==5.5.4
+accelerate==1.16.0
+peft==0.22.0
+safetensors==0.8.0
+huggingface_hub==1.33.0
+tokenizers==0.22.2
+sentencepiece==0.2.3
+protobuf==7.37.0
+pillow==13.0.0
+numpy==2.5.5
+
+# Serveur local
+fastapi==0.168.0
+uvicorn==0.56.0
+pydantic==2.14.4
+
+# Tests seulement
+pytest
+httpx==0.29.0
