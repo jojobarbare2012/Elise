@@ -334,3 +334,47 @@ class TestFinDeParole(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEssaiLatence(unittest.TestCase):
+    def test_deroulement_complet_avec_un_faux_modele(self):
+        """Le modèle reçoit le prompt système en texte (premier essai : objet Prompt envoyé)."""
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        from services.modele import essai_latence
+        from services.modele.budget import CompteurDepenses
+        from services.modele.communs import TourModele
+
+        recus = []
+
+        class FauxModele:
+            def __init__(self, modele, effort, reflexion=True):
+                self.reflexion = reflexion
+
+            def nom(self):
+                return "claude-haiku-5-5"
+
+            def prechauffer(self, systeme, outils):
+                recus.append(systeme)
+                return {"input_tokens": 10, "output_tokens": 0}
+
+            def nouvelle_conversation(self, systeme, historique, message, contexte, outils):
+                recus.append(systeme)
+                return {}
+
+            def appeler(self, etat, sur_texte):
+                sur_texte("Bonjour !")
+                return TourModele(texte="Bonjour !", usage={"input_tokens": 5, "output_tokens": 3})
+
+        chemin = Path(tempfile.mkdtemp()) / "depenses.json"
+
+        with mock.patch.object(essai_latence, "FournisseurAnthropic", FauxModele), \
+                mock.patch.object(essai_latence, "CompteurDepenses", lambda: CompteurDepenses(chemin)), \
+                mock.patch.object(sys, "argv", ["essai_latence"]), \
+                mock.patch("builtins.print"):
+            essai_latence.main()
+
+        self.assertTrue(recus)
+        self.assertTrue(all(isinstance(systeme, str) and systeme for systeme in recus))

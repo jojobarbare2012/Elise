@@ -106,7 +106,7 @@ def main():
     analyseur.add_argument("--tours", type=int, default=1, help="nombre de passages sur les questions")
     arguments = analyseur.parse_args()
 
-    systeme = lire_prompt()
+    systeme = lire_prompt().systeme
     outils = outils_d_elise()
     compteur = CompteurDepenses()
     versions = {
