@@ -11,6 +11,8 @@ export class CameraPoursuite {
   readonly camera: THREE.PerspectiveCamera;
   lacet = 0; // 0 : caméra au sud du joueur, regard vers le nord (-Z)
   tangage = 0.22;
+  /** Distance imposée (mode photo), sinon celle des réglages selon la vitesse. */
+  distanceForcee: number | null = null;
   private tempsSansEntree = 10;
   private fovActuel = CAMERA.fovBase;
   private coupFov = 0;
@@ -74,7 +76,7 @@ export class CameraPoursuite {
       this.tangage += (tangageVise - this.tangage) * Math.min(1, 1.2 * dt);
     }
 
-    const distance = CAMERA.distance + CAMERA.distanceVitesse * facteur;
+    const distance = this.distanceForcee ?? CAMERA.distance + CAMERA.distanceVitesse * facteur;
     const dir = new THREE.Vector3(
       Math.sin(this.lacet) * Math.cos(this.tangage),
       Math.sin(this.tangage),

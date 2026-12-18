@@ -100,10 +100,10 @@ export const PHYSIQUE = {
 };
 
 export const CAMERA = {
-  distance: 5.2,
-  distanceVitesse: 2.6, // recul supplémentaire à pleine vitesse
+  distance: 4.3,
+  distanceVitesse: 3.0, // recul supplémentaire à pleine vitesse
   hauteur: 1.7,
-  fovBase: 66,
+  fovBase: 64,
   fovVitesse: 26, // élargissement à pleine vitesse
   vitesseRef: 55, // vitesse « pleine » pour les effets
   sensibiliteManette: 3.2,

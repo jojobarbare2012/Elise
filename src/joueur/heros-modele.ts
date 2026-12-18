@@ -7,13 +7,15 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { rampeToon } from '../rendu/materiaux';
+import { rampeToon, trameOmbres } from '../rendu/materiaux';
 import { ORDRE_OS, normaliser, riguer, type RigHeros } from './rig-heros';
 import type { ModeleHeros } from './tenues';
 
 export interface HerosModele {
   geometrie: THREE.BufferGeometry;
   materiau: THREE.Material;
+  /** Coque inversée qui dessine le trait d'encre autour de la silhouette. */
+  contour: THREE.Material | null;
   rig: RigHeros;
 }
 
@@ -93,10 +95,9 @@ function preparer(scene: THREE.Object3D): HerosModele {
   geometrie.computeBoundingSphere();
 
   const original = (Array.isArray(source.material) ? source.material[0] : source.material) as THREE.MeshStandardMaterial;
-  const materiau = new URLSearchParams(location.search).has('poids')
-    ? materiauPoids(geometrie, rig)
-    : materiauToonTexture(original);
-  return { geometrie, materiau, rig };
+  const controle = new URLSearchParams(location.search).has('poids');
+  const materiau = controle ? materiauPoids(geometrie, rig) : materiauToonTexture(original);
+  return { geometrie, materiau, contour: controle ? null : materiauContour(), rig };
 }
 
 /**
@@ -156,10 +157,34 @@ function materiauToonTexture(original: THREE.MeshStandardMaterial): THREE.MeshTo
 // Un peu de lumière propre (comme les autres tenues), plus les néons : le cyan de la
 // texture (coutures, visière, emblème) est repéré à sa couleur.
 float neon = smoothstep(0.25, 0.55, diffuseColor.b - diffuseColor.r) * smoothstep(0.1, 0.3, diffuseColor.g);
-totalEmissiveRadiance += diffuseColor.rgb * (0.2 + neon * 1.6);`,
+totalEmissiveRadiance += diffuseColor.rgb * (0.26 + neon * 1.6);
+// Liseré de contre-jour, net comme un aplat : détache le héros du décor.
+float lisere = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
+float bord = smoothstep(0.52, 0.6, lisere) * smoothstep(-0.4, 0.3, normal.y);
+totalEmissiveRadiance += mix(vec3(1.0, 0.6, 0.42), vec3(0.5, 0.75, 1.0), step(normal.x, 0.0)) * bord * 0.6;`,
+    );
+    trameOmbres(shader);
+  };
+  m.customProgramCacheKey = () => 'heros-ia-v2';
+  return m;
+}
+
+/**
+ * Trait d'encre de la silhouette : la même peau, retournée (faces arrière) et gonflée le
+ * long des normales, d'une épaisseur proportionnelle à la distance (largeur constante à
+ * l'écran, comme un trait de feutre).
+ */
+function materiauContour(): THREE.Material {
+  const m = new THREE.MeshBasicMaterial({ color: 0x1b1230, side: THREE.BackSide });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <skinning_vertex>',
+      `#include <skinning_vertex>
+float distanceVue = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
+transformed += normalize(objectNormal) * 0.0032 * clamp(distanceVue, 2.0, 45.0);`,
     );
   };
-  m.customProgramCacheKey = () => 'heros-ia-v1';
+  m.customProgramCacheKey = () => 'heros-contour-v1';
   return m;
 }
 

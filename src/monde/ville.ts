@@ -18,6 +18,11 @@ export interface Boite {
 export const STYLES = ['brique', 'deco', 'verre', 'beton', 'entrepot'] as const;
 export type Style = (typeof STYLES)[number];
 
+/** Hauteur de l'acrotère qui borde chaque toit (décor ; les perches se posent dessus). */
+export function hauteurParapet(style: Style): number {
+  return style === 'verre' ? 0.35 : 0.62;
+}
+
 export type Accessoire =
   | { type: 'chateauEau'; x: number; y: number; z: number; rayon: number; hauteur: number }
   | { type: 'boite'; boite: Boite; couleur: number }
@@ -312,10 +317,11 @@ export function genererVille(graine = 1977): Ville {
     for (const e of b.etages) {
       ville.solides.push(e);
       if (e.maxY > 14) {
-        ville.perches.push({ x: e.minX, y: e.maxY, z: e.minZ });
-        ville.perches.push({ x: e.maxX, y: e.maxY, z: e.minZ });
-        ville.perches.push({ x: e.minX, y: e.maxY, z: e.maxZ });
-        ville.perches.push({ x: e.maxX, y: e.maxY, z: e.maxZ });
+        const y = e.maxY + hauteurParapet(b.style);
+        ville.perches.push({ x: e.minX, y, z: e.minZ });
+        ville.perches.push({ x: e.maxX, y, z: e.minZ });
+        ville.perches.push({ x: e.minX, y, z: e.maxZ });
+        ville.perches.push({ x: e.maxX, y, z: e.maxZ });
       }
     }
     for (const a of b.accessoires) {

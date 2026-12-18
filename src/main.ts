@@ -17,6 +17,7 @@ import { chercherPerche } from './joueur/ancrages';
 import { Avatar } from './joueur/avatar';
 import { TENUES, tenueParId } from './joueur/tenues';
 import { Vitrine } from './interface/vitrine';
+import { pointDeVue } from './interface/photo';
 import { ToileVisuel } from './joueur/toile-visuel';
 import { CameraPoursuite } from './camera/camera-poursuite';
 import { Entrees } from './noyau/entrees';
@@ -27,6 +28,7 @@ const QUALITE = parametres.get('qualite') === 'basse' ? 'basse' : 'haute';
 const DEMO = parametres.has('demo'); // le héros se balance tout seul (tests, captures)
 const DEBUG = parametres.has('debug'); // affiche l'état du héros
 const VITRINE = parametres.has('vitrine'); // les trois tenues côte à côte (voir interface/vitrine.ts)
+const PHOTO = parametres.get('photo'); // point de vue fixe pour comparer le rendu (voir interface/photo.ts)
 
 function demarrer() {
   const chargement = document.querySelector('.chargement');
@@ -93,6 +95,15 @@ function demarrer() {
 
   const cam = new CameraPoursuite(window.innerWidth / window.innerHeight);
   cam.lacet = Math.atan2(-d.dirX, -d.dirZ);
+  const vuePhoto = PHOTO ? pointDeVue(PHOTO, ville) : null;
+  if (vuePhoto) {
+    joueur.reapparaitre(vuePhoto.x, vuePhoto.y, vuePhoto.z);
+    joueur.etat = vuePhoto.etat;
+    cam.lacet = vuePhoto.lacet;
+    cam.tangage = vuePhoto.tangage;
+    cam.distanceForcee = vuePhoto.distance;
+    document.body.classList.add('photo');
+  }
   const pipeline = new PipelineBD(rendu, QUALITE === 'basse' ? 0 : 4);
   const entrees = new Entrees(rendu.domElement);
   const hud = new Hud(document.body);
@@ -121,7 +132,7 @@ function demarrer() {
       <div class="note">Manette recommandée. Au clavier : Z Q S D, souris, clic gauche pour se balancer.</div>
       <div class="note tenues">Tenues à essayer : croix ← → (ou touches 1 à ${TENUES.length}), même ici.</div>
     </div>`;
-  if (!DEMO) document.body.appendChild(titre);
+  if (!DEMO && !vuePhoto) document.body.appendChild(titre);
   const commencer = () => {
     if (enJeu) return;
     enJeu = true;
@@ -150,6 +161,7 @@ function demarrer() {
         break;
       case 'lacher':
         toile.relacherTenus();
+        avatar.lacher(joueur, e.parfait);
         if (e.parfait) {
           hud.bulle('parfait');
           flash = 1;
@@ -177,6 +189,7 @@ function demarrer() {
         entrees.vibrer(0.5, 0.7, 140);
         break;
       case 'atterrissage':
+        avatar.atterrir(joueur, e.vitesse);
         if (e.vitesse > 22) {
           hud.bulle('atterrissage');
           cam.coup(0, Math.min(0.8, e.vitesse / 60));
@@ -254,7 +267,7 @@ function demarrer() {
     }
 
     entrees.mettreAJour();
-    if (!enJeu) {
+    if (!enJeu && !vuePhoto) {
       if (entrees.consommer('saut') || entrees.consommer('pause')) commencer();
     }
     if (entrees.consommer('aide')) hud.basculerAide();
@@ -319,7 +332,7 @@ function demarrer() {
     avatar.positionMain(1, mainD);
     toile.mettreAJour(dt, mainG, mainD);
     const [sx, sy] = entrees.lireSouris();
-    const orbite = enJeu ? 0 : 0.12;
+    const orbite = enJeu || vuePhoto ? 0 : 0.12;
     cam.mettreAJour(dt, posRendu, joueur, entrees.cameraX + orbite, entrees.cameraY, sx, sy, monde);
 
     centrerOmbre(posRendu);

@@ -24,6 +24,33 @@ function poseNeutre(): Pose {
 
 const HAUT = new THREE.Vector3(0, 1, 0);
 
+type Figure = 'salto' | 'vrille' | 'toupie';
+
+/** Groupé : genoux contre la poitrine, mains sur les tibias (salto, roulade). */
+function poseGroupee(): Partial<Pose> {
+  return {
+    torse: [0.5, 0, 0],
+    tete: [0.3, 0, 0],
+    hancheG: [-2.1, 0, 0.18],
+    hancheD: [-2.1, 0, -0.18],
+    genouG: [2.4, 0, 0],
+    genouD: [2.4, 0, 0],
+    epauleG: [-1.0, 0, 0.3],
+    epauleD: [-1.0, 0, -0.3],
+    coudeG: [-1.3, 0, 0],
+    coudeD: [-1.3, 0, 0],
+  };
+}
+const FIGURES: Figure[] = ['salto', 'vrille', 'toupie'];
+const DUREE_FIGURE: Record<Figure, number> = { salto: 0.62, vrille: 0.55, toupie: 0.5 };
+const DUREE_RECEPTION = { genou: 0.7, roulade: 0.42 };
+const AXE_X = new THREE.Vector3(1, 0, 0);
+const AXE_Y = new THREE.Vector3(0, 1, 0);
+const AXE_Z = new THREE.Vector3(0, 0, 1);
+
+/** Accélère puis freine (rotation des figures). */
+const lisse = (t: number) => (t >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * t));
+
 // Écharpe : chaîne de points simulée dans le monde (Verlet), freinée par l'air.
 const SEGMENTS_ECHARPE = 6;
 const LONGUEUR_SEGMENT = 0.14;
@@ -45,10 +72,22 @@ export class Avatar {
   private readonly orientationCible = new THREE.Quaternion();
   private readonly m = new THREE.Matrix4();
 
+  // Figures en l'air (au lâcher du fil) et réceptions (genou à terre, roulade).
+  private figure: Figure | null = null;
+  private figureT = 0;
+  private sensFigure = 1;
+  private nbFigures = 0;
+  private horloge = 0;
+  private derniereFigure = -10;
+  private reception: 'genou' | 'roulade' | null = null;
+  private receptionT = 0;
+  private readonly rotationFigure = new THREE.Quaternion();
+
   // Habillage
   private readonly materiau = fabriqueMateriaux();
   private readonly habits: THREE.Mesh[] = [];
   private peau: THREE.SkinnedMesh | null = null;
+  private contour: THREE.SkinnedMesh | null = null;
   private indexTenue = 0;
 
   // Écharpe
@@ -141,6 +180,10 @@ export class Avatar {
       this.peau.skeleton.dispose();
       this.peau = null;
     }
+    if (this.contour) {
+      this.contour.removeFromParent();
+      this.contour = null;
+    }
 
     const modele = tenue.modele ? herosCharge(tenue.modele.cle) : undefined;
     if (tenue.modele && !modele) {
@@ -206,6 +249,14 @@ export class Avatar {
     }
     this.racine.updateMatrixWorld(true);
     this.peau = peau;
+    if (modele.contour) {
+      // Même squelette, même liaison : la coque suit la peau sans calcul en plus.
+      const contour = new THREE.SkinnedMesh(modele.geometrie, modele.contour);
+      contour.frustumCulled = false;
+      this.corps.add(contour);
+      contour.bind(peau.skeleton, peau.bindMatrix);
+      this.contour = contour;
+    }
   }
 
   /** Corps de base (la « sous-combinaison ») et accessoires d'une tenue dessinée. */
@@ -254,14 +305,46 @@ export class Avatar {
     this.etire = 1;
   }
 
+  /** Lâcher du fil : une figure si l'élan s'y prête (lâcher parfait, ou grande vitesse). */
+  lacher(j: Joueur, parfait: boolean) {
+    const v = j.vitesse.length();
+    // Pas une figure à chaque lâcher : elles restent un moment fort.
+    if (v < 14 || (!parfait && v < 24) || this.horloge - this.derniereFigure < 1.8) return;
+    this.derniereFigure = this.horloge;
+    this.figure = FIGURES[this.nbFigures % FIGURES.length];
+    this.sensFigure = this.nbFigures % 2 === 0 ? 1 : -1;
+    this.figureT = 0;
+    this.nbFigures++;
+  }
+
+  /** Réception : genou à terre après une chute rude, roulade si l'on arrive lancé. */
+  atterrir(j: Joueur, vitesse: number) {
+    const vh = Math.hypot(j.vitesse.x, j.vitesse.z);
+    if (vitesse > 22) this.reception = vh > 10 ? 'roulade' : 'genou';
+    else if (vitesse > 14 && vh > 12) this.reception = 'roulade';
+    else return;
+    this.receptionT = 0;
+    this.figure = null;
+  }
+
   mettreAJour(dt: number, position: THREE.Vector3, j: Joueur, temps: number) {
     this.racine.position.copy(position);
     this.etire = Math.max(0, this.etire - dt * 5);
     const s = 1 + this.etire * 0.16;
     this.corps.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
 
+    this.horloge += dt;
     const vitesseH = Math.hypot(j.vitesse.x, j.vitesse.z);
     this.phaseCourse += dt * (j.etat === 'sol' ? 2.2 + vitesseH * 0.55 : j.etat === 'mur' ? 9 : 0);
+    if (this.figure) {
+      this.figureT += dt;
+      if (j.etat !== 'air' || j.plonge || this.figureT > DUREE_FIGURE[this.figure]) this.figure = null;
+    }
+    if (this.reception) {
+      this.receptionT += dt;
+      const fin = DUREE_RECEPTION[this.reception] * (this.reception === 'genou' && vitesseH > 4 ? 0.5 : 1);
+      if (j.etat !== 'sol' || this.receptionT > fin) this.reception = null;
+    }
 
     // Animation « en deux » : on ne recalcule la pose (et l'orientation) qu'à 12 i/s.
     const pas = RENDU.imagesParSecondePersonnage > 0 ? 1 / RENDU.imagesParSecondePersonnage : 0;
@@ -271,6 +354,7 @@ export class Avatar {
     this.cumul = 0;
 
     const cible = this.poseCible(j, temps);
+    this.corps.position.y = -this.abaissement(j);
     const k = Math.min(1, ecoule * 16);
     for (const a of ARTICULATIONS) {
       const p = this.pose[a];
@@ -420,6 +504,33 @@ export class Avatar {
     const X = new THREE.Vector3().crossVectors(U, F);
     this.m.makeBasis(X, U, F);
     this.orientationCible.setFromRotationMatrix(this.m);
+    // Figures : un tour complet autour d'un axe du corps, en images tenues (12 i/s).
+    if (this.figure && j.etat === 'air') {
+      const e = lisse(this.figureT / DUREE_FIGURE[this.figure]);
+      const axe = this.figure === 'salto' ? AXE_X : this.figure === 'vrille' ? AXE_Z : AXE_Y;
+      const sens = this.figure === 'salto' ? 1 : this.sensFigure;
+      this.rotationFigure.setFromAxisAngle(axe, sens * e * Math.PI * 2);
+      this.orientationCible.multiply(this.rotationFigure);
+    } else if (this.reception === 'roulade' && j.etat === 'sol') {
+      const e = lisse(this.receptionT / DUREE_RECEPTION.roulade);
+      this.rotationFigure.setFromAxisAngle(AXE_X, e * Math.PI * 2);
+      this.orientationCible.multiply(this.rotationFigure);
+    }
+  }
+
+  /** Descente du corps : genou à terre, roulade groupée, rebond des foulées. */
+  private abaissement(j: Joueur): number {
+    if (this.reception === 'genou') {
+      const t = this.receptionT / DUREE_RECEPTION.genou;
+      return 0.42 * (t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
+    }
+    if (this.reception === 'roulade') return 0.3;
+    if (j.etat === 'sol') {
+      const vh = Math.hypot(j.vitesse.x, j.vitesse.z);
+      if (vh > 0.6) return (vh > PHYSIQUE.vitesseMarche + 2 ? 0.07 : 0.04) * Math.abs(Math.sin(this.phaseCourse));
+      return 0;
+    }
+    return 0;
   }
 
   private poseCible(j: Joueur, temps: number): Pose {
@@ -427,25 +538,53 @@ export class Avatar {
     const vh = Math.hypot(j.vitesse.x, j.vitesse.z);
     switch (j.etat) {
       case 'sol': {
+        if (this.reception === 'genou') {
+          // Réception en force : genou droit au sol, main à plat, l'autre bras en arrière.
+          p.bassin = [0.15, 0.25, 0];
+          p.torse = [0.55, 0.15, 0];
+          p.tete = [-0.55, -0.2, 0];
+          p.hancheG = [-1.55, 0, 0.3];
+          p.genouG = [1.95, 0, 0];
+          p.hancheD = [0.35, 0, -0.12];
+          p.genouD = [2.3, 0, 0];
+          p.epauleD = [-0.55, 0, -0.3];
+          p.coudeD = [-0.1, 0, 0];
+          p.epauleG = [0.95, 0, 1.0];
+          p.coudeG = [-0.35, 0, 0];
+          break;
+        }
+        if (this.reception === 'roulade') {
+          Object.assign(p, poseGroupee());
+          break;
+        }
         if (vh < 0.6) {
-          // Respiration au repos.
+          // Au repos : respiration, report du poids d'une jambe sur l'autre, regard qui balaie.
           const r = Math.sin(temps * 2) * 0.03;
-          p.torse = [0.05 + r, 0, 0];
-          p.epauleG = [0.05, 0, 0.12];
-          p.epauleD = [0.05, 0, -0.12];
-          p.coudeG = [-0.25, 0, 0];
-          p.coudeD = [-0.25, 0, 0];
-          p.genouG = [0.08, 0, 0];
-          p.genouD = [0.08, 0, 0];
+          const poids = Math.sin(temps * 0.55);
+          const regard = Math.sin(temps * 0.31) * Math.sin(temps * 0.17);
+          p.bassin = [0, 0, poids * 0.06];
+          p.torse = [0.05 + r, -regard * 0.12, -poids * 0.05];
+          p.tete = [-r * 0.6, regard * 0.5, 0];
+          p.epauleG = [0.05 + r, 0, 0.14 + poids * 0.03];
+          p.epauleD = [0.05 + r, 0, -0.14 + poids * 0.03];
+          p.coudeG = [-0.3, 0, 0];
+          p.coudeD = [-0.3, 0, 0];
+          p.hancheG = [0, 0, 0.04 - poids * 0.06];
+          p.hancheD = [0, 0, -0.04 - poids * 0.06];
+          p.genouG = [0.06 + Math.max(0, poids) * 0.3, 0, 0];
+          p.genouD = [0.06 + Math.max(0, -poids) * 0.3, 0, 0];
           break;
         }
         const sprint = vh > PHYSIQUE.vitesseMarche + 2;
         const amp = sprint ? 1.15 : 0.75;
         const s = Math.sin(this.phaseCourse);
         const c = Math.cos(this.phaseCourse);
-        p.torse = [sprint ? 0.45 : 0.15, s * 0.12, 0];
-        p.hancheG = [-s * amp, 0, 0];
-        p.hancheD = [s * amp, 0, 0];
+        // Hanches et épaules se tordent en sens contraire ; la tête reste dans l'axe.
+        p.bassin = [0, -s * 0.18, 0];
+        p.torse = [sprint ? 0.45 : 0.15, s * 0.3, 0];
+        p.tete = [sprint ? -0.35 : -0.1, -s * 0.12, 0];
+        p.hancheG = [-s * amp, 0, 0.03];
+        p.hancheD = [s * amp, 0, -0.03];
         p.genouG = [0.3 + Math.max(0, c) * 1.5 * amp, 0, 0];
         p.genouD = [0.3 + Math.max(0, -c) * 1.5 * amp, 0, 0];
         if (sprint) {
@@ -455,17 +594,19 @@ export class Avatar {
           p.coudeG = [-0.4, 0, 0];
           p.coudeD = [-0.4, 0, 0];
         } else {
-          p.epauleG = [s * 0.8, 0, 0.1];
-          p.epauleD = [-s * 0.8, 0, -0.1];
-          p.coudeG = [-1.1, 0, 0];
-          p.coudeD = [-1.1, 0, 0];
+          p.epauleG = [s * 0.9, 0, 0.12];
+          p.epauleD = [-s * 0.9, 0, -0.12];
+          p.coudeG = [-1.0 - Math.max(0, -s) * 0.5, 0, 0];
+          p.coudeD = [-1.0 - Math.max(0, s) * 0.5, 0, 0];
         }
         break;
       }
-      case 'perche':
+      case 'perche': {
+        // Accroupi sur l'arête, le regard qui guette la rue.
+        const guet = Math.sin(temps * 0.45);
         p.bassin = [0.2, 0, 0];
-        p.torse = [0.75, 0, 0];
-        p.tete = [-0.5, 0, 0];
+        p.torse = [0.75 + Math.sin(temps * 2) * 0.03, guet * 0.1, 0];
+        p.tete = [-0.5, guet * 0.55, 0];
         p.hancheG = [-2.1, 0, 0.35];
         p.hancheD = [-2.1, 0, -0.35];
         p.genouG = [2.5, 0, 0];
@@ -475,6 +616,7 @@ export class Avatar {
         p.coudeG = [-0.5, 0, 0];
         p.coudeD = [-0.5, 0, 0];
         break;
+      }
       case 'balancement': {
         // Bras tendu vers le fil, l'autre en contrepoids ; jambes repliées en remontée.
         const monte = j.vitesse.y / Math.max(1, j.vitesse.length());
@@ -491,9 +633,18 @@ export class Avatar {
           p.epauleD = [0.6, 0, -1.3];
           p.coudeD = [-0.6, 0, 0];
         }
-        p.torse = [-0.15 + repli * 0.4, 0, 0];
-        p.hancheG = [THREE.MathUtils.lerp(0.35, -1.5, repli), 0, 0.12];
-        p.hancheD = [THREE.MathUtils.lerp(0.15, -1.2, repli), 0, -0.12];
+        const cote = j.main === -1 ? -1 : 1; // +1 : la main gauche tient
+        const ciseaux = Math.sin(temps * 5) * 0.18 * (1 - repli);
+        p.torse = [-0.15 + repli * 0.4, cote * 0.22, -cote * 0.08];
+        p.tete = [-0.25 - repli * 0.2, -cote * 0.2, 0];
+        if (repli > 0.5) {
+          // En remontée, le bras libre se tend déjà vers le prochain point d'accroche.
+          const libre: Angles = [-1.4 - repli * 0.5, 0, -cote * 0.45];
+          if (cote === 1) p.epauleD = libre;
+          else p.epauleG = [libre[0], 0, -libre[2]];
+        }
+        p.hancheG = [THREE.MathUtils.lerp(0.35, -1.5, repli) + ciseaux, 0, 0.12];
+        p.hancheD = [THREE.MathUtils.lerp(0.15, -1.2, repli) - ciseaux, 0, -0.12];
         p.genouG = [THREE.MathUtils.lerp(0.5, 2.0, repli), 0, 0];
         p.genouD = [THREE.MathUtils.lerp(0.9, 1.7, repli), 0, 0];
         break;
@@ -512,17 +663,19 @@ export class Avatar {
         p.genouD = [1.8, 0, 0];
         break;
       }
-      case 'planeur':
-        p.epauleG = [0.1, 0, 1.55];
-        p.epauleD = [0.1, 0, -1.55];
+      case 'planeur': {
+        const vent = Math.sin(temps * 11) * 0.05;
+        p.epauleG = [0.1, 0, 1.55 + vent];
+        p.epauleD = [0.1, 0, -1.55 + vent];
         p.coudeG = [-0.1, 0, 0];
         p.coudeD = [-0.1, 0, 0];
         p.hancheG = [0.1, 0, 0.3];
         p.hancheD = [0.1, 0, -0.3];
-        p.genouG = [0.25, 0, 0];
-        p.genouD = [0.25, 0, 0];
+        p.genouG = [0.25 + vent, 0, 0];
+        p.genouD = [0.25 - vent, 0, 0];
         p.tete = [-0.9, 0, 0];
         break;
+      }
       case 'zip':
         p.epauleG = [-2.7, 0, 0.15];
         p.epauleD = [-2.7, 0, -0.15];
@@ -536,12 +689,54 @@ export class Avatar {
         break;
       case 'air':
       default: {
+        if (this.figure) {
+          const t = this.figureT / DUREE_FIGURE[this.figure];
+          const ouvert = t < 0.12 || t > 0.86; // on se groupe, puis on s'ouvre avant la fin
+          if (this.figure === 'salto' && !ouvert) Object.assign(p, poseGroupee());
+          else if (this.figure === 'vrille' && !ouvert) {
+            // Gainé, bras croisés sur la poitrine, une jambe repliée.
+            p.epauleG = [-0.4, 0, -0.55];
+            p.epauleD = [-0.4, 0, 0.55];
+            p.coudeG = [-2.2, 0, 0];
+            p.coudeD = [-2.2, 0, 0];
+            p.hancheG = [-0.6, 0, 0.05];
+            p.genouG = [1.4, 0, 0];
+            p.tete = [-0.2, 0, 0];
+          } else if (this.figure === 'toupie' && !ouvert) {
+            // Bras en croix, une jambe groupée.
+            p.epauleG = [0, 0, 1.4];
+            p.epauleD = [0, 0, -1.4];
+            p.coudeG = [-0.2, 0, 0];
+            p.coudeD = [-0.2, 0, 0];
+            p.hancheG = [-1.5, 0, 0.2];
+            p.genouG = [2.2, 0, 0];
+            p.hancheD = [-0.2, 0, -0.1];
+            p.genouD = [0.5, 0, 0];
+          } else {
+            // Ouverture : bras et jambes écartés, comme une signature.
+            p.epauleG = [-0.3, 0, 1.9];
+            p.epauleD = [0.3, 0, -1.6];
+            p.coudeG = [-0.3, 0, 0];
+            p.coudeD = [-0.6, 0, 0];
+            p.hancheG = [-1.1, 0, 0.3];
+            p.genouG = [1.5, 0, 0];
+            p.hancheD = [0.35, 0, -0.2];
+            p.genouD = [0.6, 0, 0];
+          }
+          break;
+        }
         if (j.plonge) {
-          p.epauleG = [0.15, 0, 0.25];
-          p.epauleD = [0.15, 0, -0.25];
-          p.hancheG = [0.05, 0, 0.05];
-          p.hancheD = [0.05, 0, -0.05];
-          p.tete = [-0.6, 0, 0];
+          // Plongeon : bras collés en arrière, jambes serrées, tête vers la cible.
+          const vibre = Math.sin(temps * 17) * 0.04;
+          p.epauleG = [0.35 + vibre, 0, 0.32];
+          p.epauleD = [0.35 - vibre, 0, -0.32];
+          p.coudeG = [-0.15, 0, 0];
+          p.coudeD = [-0.15, 0, 0];
+          p.hancheG = [0.05, 0, 0.04];
+          p.hancheD = [0.05, 0, -0.04];
+          p.genouG = [0.15 + vibre, 0, 0];
+          p.genouD = [0.25 - vibre, 0, 0];
+          p.tete = [-0.75, 0, 0];
           break;
         }
         const monte = j.vitesse.y > 0;

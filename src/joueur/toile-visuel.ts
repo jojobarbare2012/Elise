@@ -1,5 +1,6 @@
-// Dessin des fils de toile : un trait blanc à épaisseur constante à l'écran,
-// qui « part » de la main et file jusqu'au point d'accroche.
+// Dessin des fils de toile : un trait blanc cerné d'encre, à épaisseur constante à
+// l'écran, qui « part » de la main et file jusqu'au point d'accroche, où il s'écrase
+// en une petite étoile.
 
 import * as THREE from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
@@ -8,6 +9,8 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 interface Fil {
   ligne: Line2;
+  encre: Line2;
+  impact: THREE.Sprite;
   geometrie: LineGeometry;
   actif: boolean;
   depart: THREE.Vector3;
@@ -16,6 +19,7 @@ interface Fil {
   vie: number; // < 0 : permanent tant qu'on le tient
   main: number;
   attache: boolean; // suit la main du joueur
+  age: number; // depuis l'accroche (étoile d'impact)
 }
 
 const NB_POINTS = 12;
@@ -24,25 +28,40 @@ export class ToileVisuel {
   readonly groupe = new THREE.Group();
   private readonly fils: Fil[] = [];
   private readonly materiau: LineMaterial;
+  private readonly materiauEncre: LineMaterial;
   private readonly tampon = new Float32Array(NB_POINTS * 3);
 
   constructor() {
     this.materiau = new LineMaterial({
       color: 0xf4f8ff,
-      linewidth: 2.6,
+      linewidth: 3,
       worldUnits: false,
-      transparent: true,
-      opacity: 0.98,
     });
+    this.materiauEncre = new LineMaterial({
+      color: 0x1b1230,
+      linewidth: 5.6,
+      worldUnits: false,
+    });
+    const etoile = new THREE.SpriteMaterial({ map: textureImpact(), depthWrite: false });
     for (let i = 0; i < 4; i++) {
       const geometrie = new LineGeometry();
       geometrie.setPositions(this.tampon);
+      // Le trait d'encre passe d'abord ; le blanc, à la même profondeur, le recouvre.
+      const encre = new Line2(geometrie, this.materiauEncre);
+      encre.renderOrder = 1;
       const ligne = new Line2(geometrie, this.materiau);
-      ligne.frustumCulled = false;
-      ligne.visible = false;
-      this.groupe.add(ligne);
+      ligne.renderOrder = 2;
+      const impact = new THREE.Sprite(etoile);
+      impact.renderOrder = 3;
+      for (const o of [encre, ligne, impact]) {
+        o.frustumCulled = false;
+        o.visible = false;
+        this.groupe.add(o);
+      }
       this.fils.push({
         ligne,
+        encre,
+        impact,
         geometrie,
         actif: false,
         depart: new THREE.Vector3(),
@@ -51,13 +70,16 @@ export class ToileVisuel {
         vie: 0,
         main: 1,
         attache: true,
+        age: 0,
       });
     }
   }
 
   redimensionner(largeur: number, hauteur: number, echelle: number) {
     this.materiau.resolution.set(largeur, hauteur);
-    this.materiau.linewidth = 2.4 * echelle;
+    this.materiau.linewidth = 3 * echelle;
+    this.materiauEncre.resolution.set(largeur, hauteur);
+    this.materiauEncre.linewidth = 5.6 * echelle;
   }
 
   private libre(): Fil {
@@ -100,7 +122,7 @@ export class ToileVisuel {
   mettreAJour(dt: number, mainG: THREE.Vector3, mainD: THREE.Vector3) {
     for (const f of this.fils) {
       if (!f.actif) {
-        f.ligne.visible = false;
+        f.ligne.visible = f.encre.visible = f.impact.visible = false;
         continue;
       }
       if (f.attache) f.depart.copy(f.main === 1 ? mainD : mainG);
@@ -109,7 +131,7 @@ export class ToileVisuel {
         f.vie -= dt;
         if (f.vie <= 0) {
           f.actif = false;
-          f.ligne.visible = false;
+          f.ligne.visible = f.encre.visible = f.impact.visible = false;
           continue;
         }
       }
@@ -127,8 +149,43 @@ export class ToileVisuel {
         this.tampon[i * 3 + 2] = z;
       }
       f.geometrie.setPositions(this.tampon);
-      f.ligne.computeLineDistances();
-      f.ligne.visible = true;
+      f.ligne.visible = f.encre.visible = true;
+      // L'étoile d'impact apparaît quand le fil touche, gonfle puis se pose.
+      f.impact.visible = f.progression >= 1 && f.attache;
+      if (f.impact.visible) {
+        f.impact.position.copy(f.arrivee);
+        const taille = 0.9 + 0.5 * Math.exp(-f.age * 14);
+        f.impact.scale.setScalar(taille);
+        f.age += dt;
+      } else {
+        f.age = 0;
+      }
     }
   }
+}
+
+/** Petite étoile blanche cernée d'encre, dessinée une fois dans un canevas. */
+function textureImpact(): THREE.Texture {
+  const t = 128;
+  const canevas = document.createElement('canvas');
+  canevas.width = canevas.height = t;
+  const ctx = canevas.getContext('2d')!;
+  ctx.translate(t / 2, t / 2);
+  ctx.beginPath();
+  const branches = 7;
+  for (let i = 0; i <= branches * 2; i++) {
+    const a = (i / (branches * 2)) * Math.PI * 2;
+    const r = i % 2 === 0 ? t * 0.42 : t * 0.17;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = t * 0.07;
+  ctx.strokeStyle = '#1b1230';
+  ctx.stroke();
+  ctx.fillStyle = '#f4f8ff';
+  ctx.fill();
+  const texture = new THREE.CanvasTexture(canevas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }

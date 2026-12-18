@@ -21,6 +21,8 @@ Projet de Jonathan, séparé d'Élise : branche orpheline `claude/jeu-toile`.
 - `src/monde/ville.ts` : génération de la ville (données pures, testables dans Node).
 - `src/monde/collision.ts` : grille spatiale, collisions sphère/boîte, lancer de rayons.
 - `src/monde/maillages-ville.ts` : maillages fusionnés par quartier.
+- `src/monde/details-ville.ts` : acrotères, bandeaux, pilastres, escaliers de secours, auvents,
+  enseignes au néon, toits encombrés. Décor seul (pas de collision), calé sur les travées du shader.
 - `src/joueur/joueur.ts` : machine à états et physique (sol, air, balancement, mur, zip, perche, planeur).
 - `src/joueur/ancrages.ts` : choix des points d'accroche et des perches.
 - `src/joueur/avatar.ts` : squelette de 11 os animé par poses procédurales (12 i/s), qui
@@ -33,6 +35,11 @@ Projet de Jonathan, séparé d'Élise : branche orpheline `claude/jeu-toile`.
   servent de repli pendant le chargement.
 - `src/interface/vitrine.ts` : mode `?vitrine`, les tenues côte à côte pour les captures.
 - `src/rendu/` : matériaux cel-shading, ciel, post-traitement BD, panneaux publicitaires.
+  Les façades sont entièrement dessinées dans `materiaux.ts` (briques, fenêtres, vitrines garnies,
+  enseignes, mur-rideau) ; styles 0 à 4 façades, 5 aplat, 6 néon, 7 auvent, 8 trottoir, 9 garde-corps.
+  Le post-traitement (`pipeline-bd.ts`) fait l'encre, le halo lumineux et l'étalonnage ; la trame
+  des ombres est posée par les matériaux (`trameOmbres`).
+- `src/interface/photo.ts` + `outils/photos.cjs` : mode `?photo=` et captures avant/après.
 - `src/camera/`, `src/interface/`, `src/noyau/` : caméra, HUD, entrées.
 
 ## Astuces de conception retenues
@@ -43,3 +50,13 @@ Projet de Jonathan, séparé d'Élise : branche orpheline `claude/jeu-toile`.
   s'applique au-delà ; sinon la vitesse s'emballe.
 - Lâcher automatique en fin d'arc, avec une inclinaison d'élan limitée : on repart vers
   l'avant au lieu de s'envoler au-dessus des toits.
+
+## Pièges de rendu déjà rencontrés
+
+- Les attributs par face (style, graine, éclairage) passent en `flat varying` : interpolés, ils
+  varient de quelques ulp d'un pixel à l'autre et le hachage les change en bruit.
+- Aucune courbe de contraste en `x²(3−2x)` sur des valeurs supérieures à 1 : elle devient
+  négative (des fenêtres allumées viraient au cyan). On borne avant.
+- Deux faces au même endroit se disputent la profondeur : les corniches sont des anneaux autour
+  du volume, pas des dalles pleines qui recouvraient le toit.
+- Pas d'accents dans les identifiants GLSL (les commentaires peuvent en avoir).

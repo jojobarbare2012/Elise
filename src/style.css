@@ -361,3 +361,8 @@ canvas.jeu {
   white-space: normal;
   text-align: center;
 }
+
+/* Mode photo : image seule. */
+body.photo .hud {
+  display: none;
+}
