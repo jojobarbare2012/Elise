@@ -1,0 +1,24 @@
+{
+  "name": "jeu-toile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Jeu de super-héros en monde ouvert, style bande dessinée, dans le navigateur.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "sim": "tsx outils/simulation-balancement.ts"
+  },
+  "dependencies": {
+    "@fontsource/bangers": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}
