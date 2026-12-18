@@ -23,7 +23,11 @@ Projet de Jonathan, séparé d'Élise : branche orpheline `claude/jeu-toile`.
 - `src/monde/maillages-ville.ts` : maillages fusionnés par quartier.
 - `src/joueur/joueur.ts` : machine à états et physique (sol, air, balancement, mur, zip, perche, planeur).
 - `src/joueur/ancrages.ts` : choix des points d'accroche et des perches.
-- `src/joueur/avatar.ts` : personnage **provisoire** (à remplacer par le modèle choisi).
+- `src/joueur/avatar.ts` : personnage **provisoire** (à remplacer par le modèle choisi),
+  avec écharpe simulée (Verlet) et ailes de planeur.
+- `src/joueur/tenues.ts` : les trois propositions de costume (Néon, Coursier, Phare).
+  Le héros sera généré par IA (Meshy ou Tripo), rigué avec Mixamo, à partir de la tenue retenue.
+- `src/interface/vitrine.ts` : mode `?vitrine`, les tenues côte à côte pour les captures.
 - `src/rendu/` : matériaux cel-shading, ciel, post-traitement BD, panneaux publicitaires.
 - `src/camera/`, `src/interface/`, `src/noyau/` : caméra, HUD, entrées.
 

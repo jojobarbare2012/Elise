@@ -15,6 +15,8 @@ import { PipelineBD } from './rendu/pipeline-bd';
 import { Joueur, commandesVides, type Evenement } from './joueur/joueur';
 import { chercherPerche } from './joueur/ancrages';
 import { Avatar } from './joueur/avatar';
+import { TENUES, tenueParId } from './joueur/tenues';
+import { Vitrine } from './interface/vitrine';
 import { ToileVisuel } from './joueur/toile-visuel';
 import { CameraPoursuite } from './camera/camera-poursuite';
 import { Entrees } from './noyau/entrees';
@@ -24,6 +26,7 @@ const parametres = new URLSearchParams(location.search);
 const QUALITE = parametres.get('qualite') === 'basse' ? 'basse' : 'haute';
 const DEMO = parametres.has('demo'); // le héros se balance tout seul (tests, captures)
 const DEBUG = parametres.has('debug'); // affiche l'état du héros
+const VITRINE = parametres.has('vitrine'); // les trois tenues côte à côte (voir interface/vitrine.ts)
 
 function demarrer() {
   const chargement = document.querySelector('.chargement');
@@ -63,12 +66,27 @@ function demarrer() {
   scene.add(soleil, soleil.target);
   const versLumiere = new THREE.Matrix4().lookAt(new THREE.Vector3(), DIRECTION_SOLEIL.clone().negate(), new THREE.Vector3(0, 1, 0));
   const depuisLumiere = versLumiere.clone().invert();
+  // Ombre du soleil : recentrée sur le héros, calée sur les texels (pas de scintillement).
+  const centrerOmbre = (p: THREE.Vector3) => {
+    const centre = p.clone().applyMatrix4(versLumiere);
+    const texel = (2 * etendueOmbre) / tailleOmbre;
+    centre.x = Math.round(centre.x / texel) * texel;
+    centre.y = Math.round(centre.y / texel) * texel;
+    centre.applyMatrix4(depuisLumiere);
+    soleil.target.position.copy(centre);
+    soleil.position.copy(centre).addScaledVector(DIRECTION_SOLEIL, 600);
+  };
+
+  if (VITRINE) {
+    lancerVitrine();
+    return;
+  }
 
   // ---------------------------------------------------------------- Héros
   const d = ville.depart;
   const joueur = new Joueur(d.x, d.y, d.z);
   joueur.orientation.set(d.dirX, 0, d.dirZ);
-  const avatar = new Avatar();
+  const avatar = new Avatar(tenueParId(parametres.get('tenue')));
   scene.add(avatar.racine);
   const toile = new ToileVisuel();
   scene.add(toile.groupe);
@@ -101,6 +119,7 @@ function demarrer() {
       <div class="sous-titre">Prototype · le balancement</div>
       <div class="invite">Appuie sur A / ✕ — ou clique</div>
       <div class="note">Manette recommandée. Au clavier : Z Q S D, souris, clic gauche pour se balancer.</div>
+      <div class="note tenues">Trois tenues à essayer : croix ← → (ou touches 1 2 3), même ici.</div>
     </div>`;
   if (!DEMO) document.body.appendChild(titre);
   const commencer = () => {
@@ -180,6 +199,12 @@ function demarrer() {
     }
   };
 
+  const changerTenue = (index: number) => {
+    avatar.habiller(index);
+    const t = avatar.tenue;
+    hud.annonce(`Tenue ${avatar.numeroTenue + 1}/${TENUES.length} · ${t.nom}`, t.devise);
+  };
+
   // ---------------------------------------------------------------- Pilote automatique (démo)
   const avenueDemo = ville.avenues.reduce((a, b) => (Math.abs(b - d.x) < Math.abs(a - d.x) ? b : a));
   let sautDemoFait = false;
@@ -236,6 +261,11 @@ function demarrer() {
     if (entrees.consommer('pause')) hud.basculerAide();
     if (entrees.consommer('recentrer')) cam.recentrer(joueur);
     if (entrees.consommer('reapparaitre')) joueur.reapparaitre(d.x, d.y, d.z);
+    if (entrees.consommer('tenueSuivante')) changerTenue(avatar.numeroTenue + 1);
+    if (entrees.consommer('tenuePrecedente')) changerTenue(avatar.numeroTenue - 1);
+    if (entrees.consommer('tenue1')) changerTenue(0);
+    if (entrees.consommer('tenue2')) changerTenue(1);
+    if (entrees.consommer('tenue3')) changerTenue(2);
     hud.afficherAide(entrees.mode);
 
     // Commandes relatives à la caméra.
@@ -293,14 +323,7 @@ function demarrer() {
     const orbite = enJeu ? 0 : 0.12;
     cam.mettreAJour(dt, posRendu, joueur, entrees.cameraX + orbite, entrees.cameraY, sx, sy, monde);
 
-    // Ombre du soleil : recentrée sur le joueur, calée sur les texels (pas de scintillement).
-    const centre = posRendu.clone().applyMatrix4(versLumiere);
-    const texel = (2 * etendueOmbre) / tailleOmbre;
-    centre.x = Math.round(centre.x / texel) * texel;
-    centre.y = Math.round(centre.y / texel) * texel;
-    centre.applyMatrix4(depuisLumiere);
-    soleil.target.position.copy(centre);
-    soleil.position.copy(centre).addScaledVector(DIRECTION_SOLEIL, 600);
+    centrerOmbre(posRendu);
 
     ciel.suivre(cam.camera, temps);
     uniformsVille.uTemps.value = temps;
@@ -326,7 +349,37 @@ function demarrer() {
   requestAnimationFrame(image);
 
   // Accès pour les tests automatisés.
-  (window as unknown as Record<string, unknown>).__jeu = { joueur, cam, ville, monde, entrees, rendu, scene };
+  (window as unknown as Record<string, unknown>).__jeu = { joueur, cam, ville, monde, entrees, rendu, scene, avatar };
+
+  // ---------------------------------------------------------------- Vitrine des tenues
+  function lancerVitrine() {
+    chargement?.remove();
+    const vitrine = new Vitrine(scene, ville.depart, window.innerWidth / window.innerHeight);
+    const pipeline = new PipelineBD(rendu, QUALITE === 'basse' ? 0 : 4);
+    const redim = () => {
+      rendu.setSize(window.innerWidth, window.innerHeight);
+      vitrine.redimensionner(window.innerWidth / window.innerHeight);
+      pipeline.redimensionner(window.innerWidth, window.innerHeight, vitrine.camera);
+    };
+    window.addEventListener('resize', redim);
+    redim();
+    centrerOmbre(vitrine.centre);
+    let precedent = performance.now();
+    let temps = 0;
+    const image = (maintenant: number) => {
+      requestAnimationFrame(image);
+      const dt = Math.min(0.1, (maintenant - precedent) / 1000);
+      precedent = maintenant;
+      temps += dt;
+      vitrine.mettreAJour(dt, temps);
+      ciel.suivre(vitrine.camera, temps);
+      uniformsVille.uTemps.value = temps;
+      pipeline.uniforms.uTemps.value = temps;
+      pipeline.rendre(scene, vitrine.camera);
+    };
+    requestAnimationFrame(image);
+    (window as unknown as Record<string, unknown>).__jeu = { vitrine, rendu, scene };
+  }
 }
 
 demarrer();

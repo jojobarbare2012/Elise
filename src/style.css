@@ -157,6 +157,38 @@ canvas.jeu {
   }
 }
 
+.annonce {
+  position: absolute;
+  left: 50%;
+  top: 28px;
+  transform: translate(-50%, -140%) rotate(-1.5deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 22px 10px;
+  background: var(--jaune);
+  color: var(--encre);
+  border: 4px solid var(--encre);
+  box-shadow: 6px 6px 0 var(--rose);
+  transition: transform 0.25s steps(4);
+  pointer-events: none;
+}
+
+.annonce.visible {
+  transform: translate(-50%, 0) rotate(-1.5deg);
+}
+
+.annonce b {
+  font-size: 34px;
+  font-weight: normal;
+  letter-spacing: 1px;
+}
+
+.annonce span {
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+}
+
 .aide {
   position: absolute;
   right: 24px;
@@ -296,4 +328,36 @@ canvas.jeu {
   .reticule::before {
     animation: none;
   }
+}
+
+/* Vitrine des tenues (?vitrine) */
+.etiquette-vitrine {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 12px 6px;
+  background: var(--jaune);
+  color: var(--encre);
+  border: 3px solid var(--encre);
+  box-shadow: 4px 4px 0 var(--rose);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.etiquette-vitrine b {
+  font-size: 26px;
+  font-weight: normal;
+  letter-spacing: 1px;
+}
+
+.etiquette-vitrine span {
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  max-width: 150px;
+  white-space: normal;
+  text-align: center;
 }

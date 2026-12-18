@@ -16,7 +16,9 @@ const path = require('path');
   const navigateur = await chromium.launch({
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
-  const page = await navigateur.newPage({ viewport: { width: 1280, height: 720 } });
+  // ECHELLE=2 : capture en haute définition (pour les images montrées aux gens).
+  const echelle = Number(process.env.ECHELLE || 1);
+  const page = await navigateur.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: echelle });
   const erreurs = [];
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') erreurs.push(`[${m.type()}] ${m.text()}`);
@@ -31,6 +33,7 @@ const path = require('path');
     await page.waitForFunction((t) => window.__jeu && performance.now() / 1000 >= t, s, { timeout: 600000 });
     const etat = await page.evaluate(() => {
       const j = window.__jeu.joueur;
+      if (!j) return null;
       return { etat: j.etat, pos: j.position.toArray().map((x) => +x.toFixed(1)), kmh: +(j.vitesse.length() * 3.6).toFixed(0) };
     });
     const fichier = path.join(dossier, `capture-${String(s).padStart(3, '0')}s.png`);

@@ -7,8 +7,22 @@
 //   B/○ maintenu : plongeon
 //   Y/△ : ouvrir / fermer les ailes (planeur)
 //   R3 : recentrer la caméra · Vue/Share : aide · Croix haut : réapparaître
+//   Croix gauche / droite : changer de tenue (le temps de choisir le costume)
 
-export type Action = 'saut' | 'propulsion' | 'perche' | 'planeur' | 'recentrer' | 'aide' | 'reapparaitre' | 'pause';
+export type Action =
+  | 'saut'
+  | 'propulsion'
+  | 'perche'
+  | 'planeur'
+  | 'recentrer'
+  | 'aide'
+  | 'reapparaitre'
+  | 'pause'
+  | 'tenuePrecedente'
+  | 'tenueSuivante'
+  | 'tenue1'
+  | 'tenue2'
+  | 'tenue3';
 
 const ZONE_MORTE = 0.17;
 
@@ -99,6 +113,12 @@ export class Entrees {
       KeyT: 'reapparaitre',
       Escape: 'pause',
       KeyV: 'recentrer',
+      Digit1: 'tenue1',
+      Digit2: 'tenue2',
+      Digit3: 'tenue3',
+      Numpad1: 'tenue1',
+      Numpad2: 'tenue2',
+      Numpad3: 'tenue3',
     };
     const a = action[e.code];
     if (a) {
@@ -148,6 +168,8 @@ export class Entrees {
       if (front(8)) this.appuis.add('aide');
       if (front(9)) this.appuis.add('pause');
       if (front(12)) this.appuis.add('reapparaitre');
+      if (front(14)) this.appuis.add('tenuePrecedente');
+      if (front(15)) this.appuis.add('tenueSuivante');
       const ltBas = lt > 0.45;
       if (ltBas && !this.gachetteGauchePrecedente) this.appuis.add('perche');
       this.gachetteGauchePrecedente = ltBas;

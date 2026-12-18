@@ -29,6 +29,8 @@ export class Hud {
   private modeAide: 'manette' | 'clavier' | null = null;
   private readonly indice: HTMLElement;
   private derniereBulle = 0;
+  private readonly annonceEl: HTMLElement;
+  private chronoAnnonce = 0;
 
   constructor(parent: HTMLElement) {
     this.racine = document.createElement('div');
@@ -40,7 +42,8 @@ export class Hud {
       <div class="manette"></div>
       <div class="etat"></div>
       <div class="aide"></div>
-      <div class="indice cachee"></div>`;
+      <div class="indice cachee"></div>
+      <div class="annonce"><b></b><span></span></div>`;
     parent.appendChild(this.racine);
     this.vitesse = this.racine.querySelector('.vitesse')!;
     this.unite = this.racine.querySelector('.unite')!;
@@ -51,6 +54,7 @@ export class Hud {
     this.bulles = this.racine.querySelector('.bulles')!;
     this.manette = this.racine.querySelector('.manette')!;
     this.indice = this.racine.querySelector('.indice')!;
+    this.annonceEl = this.racine.querySelector('.annonce')!;
     this.afficherAide('manette');
   }
 
@@ -68,6 +72,7 @@ export class Hud {
             ['B / ○ maintenu', 'plongeon'],
             ['Y / △', 'ailes de planeur'],
             ['R3', 'recentrer la caméra'],
+            ['Croix ← →', 'changer de tenue'],
             ['Vue / Share', 'masquer cette aide'],
           ]
         : [
@@ -78,6 +83,7 @@ export class Hud {
             ['C maintenu', 'plongeon'],
             ['F', 'ailes de planeur'],
             ['Z Q S D', 'se déplacer · souris : caméra'],
+            ['1 2 3', 'changer de tenue'],
             ['H', 'masquer cette aide'],
           ];
     this.aide.innerHTML = lignes.map(([t, d]) => `<div><b>${t}</b><span>${d}</span></div>`).join('');
@@ -140,5 +146,16 @@ export class Hud {
     el.style.setProperty('--rot', `${(Math.random() - 0.5) * 24}deg`);
     this.bulles.appendChild(el);
     setTimeout(() => el.remove(), 900);
+  }
+
+  /** Bandeau en haut de l'écran (changement de tenue, etc.). */
+  annonce(titre: string, detail: string, duree = 2600) {
+    this.annonceEl.querySelector('b')!.textContent = titre;
+    this.annonceEl.querySelector('span')!.textContent = detail;
+    this.annonceEl.classList.remove('visible');
+    void this.annonceEl.offsetWidth; // relance l'animation
+    this.annonceEl.classList.add('visible');
+    clearTimeout(this.chronoAnnonce);
+    this.chronoAnnonce = window.setTimeout(() => this.annonceEl.classList.remove('visible'), duree);
   }
 }

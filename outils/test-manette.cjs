@@ -66,21 +66,38 @@ const fs = require('fs');
   await appui(2, 120); // propulsion
   await tic(800);
   await page.evaluate(() => window.__manette.appuyer(7, 0));
-  await appui(3, 120); // planeur
-  await tic(1500);
+  // Planeur (Y) : il ne s'ouvre qu'en l'air. Selon le rythme du rendu, le héros peut être
+  // sur un mur ou au sol à cet instant : on saute d'abord, et on réessaie quelques fois.
+  for (let k = 0; k < 6 && !etats.has('planeur'); k++) {
+    const e = await page.evaluate(() => window.__jeu.joueur.etat);
+    if (e !== 'air') {
+      await appui(0, 120);
+      await tic(250);
+    }
+    await appui(3, 120);
+    await tic(700);
+  }
+  await tic(800);
   await page.screenshot({ path: `${dossier}/manette-planeur.png` });
   await appui(3, 120);
   await appui(6, 200); // gâchette gauche : perche (si une cible est visée)
   await tic(2500);
+
+  // Croix droite : tenue suivante.
+  const tenueAvant = await page.evaluate(() => window.__jeu.avatar.numeroTenue);
+  await appui(15, 150);
+  const tenueApres = await page.evaluate(() => window.__jeu.avatar.numeroTenue);
+  const tenueOk = tenueApres === (tenueAvant + 1) % 3;
 
   const hud = await page.evaluate(() => document.querySelector('.manette')?.textContent);
   const aide = await page.evaluate(() => document.querySelector('.aide b')?.textContent);
   console.log('Écran titre quitté :', titreParti);
   console.log('États traversés :', [...etats].join(', '));
   console.log('Indication HUD :', hud, '· aide :', aide);
+  console.log('Tenue (croix droite) :', tenueAvant, '→', tenueApres);
   console.log('Erreurs :', erreurs.length ? erreurs.join('\n') : 'aucune');
   await navigateur.close();
-  const ok = titreParti && etats.has('balancement') && etats.has('planeur') && erreurs.length === 0;
+  const ok = titreParti && etats.has('balancement') && etats.has('planeur') && tenueOk && erreurs.length === 0;
   console.log(ok ? 'TEST MANETTE OK' : 'TEST MANETTE EN ÉCHEC');
   process.exit(ok ? 0 : 1);
 })();

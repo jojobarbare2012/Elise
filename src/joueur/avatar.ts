@@ -1,25 +1,15 @@
-// Personnage provisoire : silhouette procédurale articulée, en attendant le modèle
-// 3D définitif (qu'on choisira ensemble). Les poses sont mises à jour « en deux »
-// (12 images par seconde) comme dans les films d'animation, la position reste fluide.
+// Personnage provisoire : silhouette procédurale articulée, habillée d'une des trois
+// tenues proposées (voir tenues.ts), en attendant le modèle 3D définitif. Les poses
+// sont mises à jour « en deux » (12 images par seconde) comme dans les films
+// d'animation, la position reste fluide.
 
 import * as THREE from 'three';
 import { PHYSIQUE, RENDU } from '../config';
 import { materiauToon } from '../rendu/materiaux';
 import type { Joueur } from './joueur';
+import { TENUES, fabriqueMateriaux, type Articulation, type Cote, type Habilleur, type Tenue } from './tenues';
 
 type Angles = [number, number, number];
-type Articulation =
-  | 'bassin'
-  | 'torse'
-  | 'tete'
-  | 'epauleG'
-  | 'coudeG'
-  | 'epauleD'
-  | 'coudeD'
-  | 'hancheG'
-  | 'genouG'
-  | 'hancheD'
-  | 'genouD';
 type Pose = Record<Articulation, Angles>;
 
 const ARTICULATIONS: Articulation[] = [
@@ -44,10 +34,16 @@ function poseNeutre(): Pose {
 
 const HAUT = new THREE.Vector3(0, 1, 0);
 
+// Écharpe : chaîne de points simulée dans le monde (Verlet), freinée par l'air.
+const SEGMENTS_ECHARPE = 6;
+const LONGUEUR_SEGMENT = 0.14;
+const VENT = new THREE.Vector3(1.2, 0, 0.7);
+
 export class Avatar {
   readonly racine = new THREE.Group();
   private readonly corps = new THREE.Group();
   private readonly os = {} as Record<Articulation, THREE.Group>;
+  private readonly cotes: Cote[] = [];
   private readonly mainG = new THREE.Object3D();
   private readonly mainD = new THREE.Object3D();
   private pose = poseNeutre();
@@ -57,19 +53,26 @@ export class Avatar {
   private readonly orientationCible = new THREE.Quaternion();
   private readonly m = new THREE.Matrix4();
 
-  constructor() {
-    // Couleurs provisoires, volontairement neutres : le vrai costume viendra avec le modèle.
-    const costume = materiauToon(0x2b4a9e, { emissive: 0x0c1436 });
-    const sombre = materiauToon(0x17224a, { emissive: 0x070b1e });
-    const accent = materiauToon(0x2fe0d2, { emissive: 0x0b5f5a });
-    const visiere = materiauToon(0x7ffff2, { emissive: 0x39d8cc });
+  // Habillage
+  private readonly materiau = fabriqueMateriaux();
+  private readonly habits: THREE.Mesh[] = [];
+  private indexTenue = 0;
 
-    const capsule = (r: number, l: number, mat: THREE.Material, y: number) => {
-      const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 10), mat);
-      m.position.y = y;
-      m.castShadow = true;
-      return m;
-    };
+  // Écharpe
+  private readonly echarpe = new THREE.Group();
+  private readonly attacheEcharpe = new THREE.Object3D();
+  private readonly pointsEcharpe: THREE.Vector3[] = [];
+  private readonly anciensEcharpe: THREE.Vector3[] = [];
+  private readonly segmentsEcharpe: THREE.Mesh[] = [];
+  private echarpePrete = false;
+  /** Vitesse de l'air (m/s, monde) : nulle en jeu, imposée dans la vitrine où le héros est immobile. */
+  readonly vent = new THREE.Vector3();
+
+  // Ailes de planeur : une membrane entre l'épaule, le poignet et la hanche.
+  private readonly ailes: THREE.Mesh[] = [];
+  private readonly materiauAiles = materiauToon(0xffffff, { side: THREE.DoubleSide });
+
+  constructor(indexTenue = 0) {
     const groupe = (nom: Articulation, parent: THREE.Object3D, x: number, y: number, z: number) => {
       const g = new THREE.Group();
       g.name = nom;
@@ -82,54 +85,110 @@ export class Avatar {
     // Le centre physique est à 0 ; les pieds touchent le sol à -rayon.
     this.racine.add(this.corps);
     const bassin = groupe('bassin', this.corps, 0, 0.4, 0);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), sombre);
-    b.scale.set(1.05, 0.8, 0.8);
-    b.castShadow = true;
-    bassin.add(b);
-
     const torse = groupe('torse', bassin, 0, 0.06, 0);
-    const poitrine = capsule(0.165, 0.26, costume, 0.3);
-    poitrine.scale.set(1.12, 1, 0.78);
-    torse.add(poitrine);
-    // Emblème : un losange lumineux sur la poitrine.
-    const embleme = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), accent);
-    embleme.scale.set(1, 1.4, 0.35);
-    embleme.position.set(0, 0.36, 0.13);
-    torse.add(embleme);
-
-    const tete = groupe('tete', torse, 0, 0.56, 0);
-    const crane = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 12), costume);
-    crane.scale.set(0.95, 1.08, 1);
-    crane.position.y = 0.1;
-    crane.castShadow = true;
-    tete.add(crane);
-    const bandeau = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.06), visiere);
-    bandeau.position.set(0, 0.12, 0.1);
-    tete.add(bandeau);
-
+    groupe('tete', torse, 0, 0.56, 0);
     for (const cote of [1, -1]) {
       const g = cote === 1;
       const epaule = groupe(g ? 'epauleG' : 'epauleD', torse, 0.21 * cote, 0.44, 0);
-      epaule.add(capsule(0.056, 0.22, costume, -0.15));
       const coude = groupe(g ? 'coudeG' : 'coudeD', epaule, 0, -0.3, 0);
-      coude.add(capsule(0.05, 0.2, costume, -0.13));
-      const gant = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), accent);
-      gant.position.y = -0.3;
-      gant.castShadow = true;
-      coude.add(gant);
       const main = g ? this.mainG : this.mainD;
       main.position.y = -0.32;
       coude.add(main);
-
       const hanche = groupe(g ? 'hancheG' : 'hancheD', bassin, 0.1 * cote, -0.06, 0);
-      hanche.add(capsule(0.078, 0.3, costume, -0.21));
       const genou = groupe(g ? 'genouG' : 'genouD', hanche, 0, -0.42, 0);
-      genou.add(capsule(0.066, 0.3, sombre, -0.2));
-      const pied = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.25), accent);
-      pied.position.set(0, -0.43, 0.06);
-      pied.castShadow = true;
-      genou.add(pied);
+      this.cotes.push({ cote, epaule, coude, hanche, genou });
     }
+
+    this.attacheEcharpe.position.set(0, 0.53, -0.09);
+    torse.add(this.attacheEcharpe);
+    this.racine.add(this.echarpe);
+
+    for (let i = 0; i < 2; i++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+      const aile = new THREE.Mesh(geo, this.materiauAiles);
+      aile.visible = false;
+      aile.frustumCulled = false;
+      aile.castShadow = true;
+      this.corps.add(aile);
+      this.ailes.push(aile);
+    }
+
+    this.habiller(indexTenue);
+  }
+
+  get tenue(): Tenue {
+    return TENUES[this.indexTenue];
+  }
+
+  get numeroTenue(): number {
+    return this.indexTenue;
+  }
+
+  /** Change de costume : reconstruit le corps de base et les accessoires. */
+  habiller(index: number) {
+    this.indexTenue = ((index % TENUES.length) + TENUES.length) % TENUES.length;
+    const tenue = TENUES[this.indexTenue];
+    for (const h of this.habits) {
+      h.removeFromParent();
+      h.geometry.dispose();
+    }
+    this.habits.length = 0;
+
+    const habilleur: Habilleur = {
+      os: this.os,
+      cotes: this.cotes,
+      mat: this.materiau,
+      poser: (geo, mat, parent, pos, rot, echelle) => {
+        const maillage = new THREE.Mesh(geo, mat);
+        maillage.position.set(pos[0], pos[1], pos[2]);
+        if (rot) maillage.rotation.set(rot[0], rot[1], rot[2]);
+        if (echelle) maillage.scale.set(echelle[0], echelle[1], echelle[2]);
+        maillage.castShadow = true;
+        parent.add(maillage);
+        this.habits.push(maillage);
+        return maillage;
+      },
+    };
+
+    // Corps de base (la « sous-combinaison »), puis les accessoires de la tenue.
+    const c = tenue.corps;
+    const mat = this.materiau;
+    const os = this.os;
+    const poser = habilleur.poser;
+    poser(new THREE.SphereGeometry(0.16, 12, 8), mat(c.bassin), os.bassin, [0, 0, 0], undefined, [1.05, 0.8, 0.8]);
+    poser(new THREE.CapsuleGeometry(0.165, 0.26, 4, 10), mat(c.torse), os.torse, [0, 0.3, 0], undefined, [1.12, 1, 0.78]);
+    poser(new THREE.SphereGeometry(0.125, 16, 12), mat(c.tete), os.tete, [0, 0.1, 0], undefined, [0.95, 1.08, 1]);
+    for (const { epaule, coude, hanche, genou } of this.cotes) {
+      poser(new THREE.CapsuleGeometry(0.056, 0.22, 4, 10), mat(c.bras), epaule, [0, -0.15, 0]);
+      poser(new THREE.CapsuleGeometry(0.05, 0.2, 4, 10), mat(c.avantBras), coude, [0, -0.13, 0]);
+      poser(new THREE.SphereGeometry(0.062, 10, 8), mat(c.gants), coude, [0, -0.3, 0]);
+      poser(new THREE.CapsuleGeometry(0.078, 0.3, 4, 10), mat(c.cuisses), hanche, [0, -0.21, 0]);
+      poser(new THREE.CapsuleGeometry(0.066, 0.3, 4, 10), mat(c.tibias), genou, [0, -0.2, 0]);
+      poser(new THREE.BoxGeometry(0.11, 0.08, 0.25), mat(c.pieds), genou, [0, -0.43, 0.06]);
+    }
+    tenue.decorer(habilleur);
+
+    // Écharpe (seulement pour les tenues qui en ont une).
+    for (const s of this.segmentsEcharpe) {
+      s.removeFromParent();
+      s.geometry.dispose();
+    }
+    this.segmentsEcharpe.length = 0;
+    if (tenue.echarpe !== undefined) {
+      const m = mat(tenue.echarpe, new THREE.Color(tenue.echarpe).multiplyScalar(0.25).getHex());
+      for (let i = 0; i < SEGMENTS_ECHARPE; i++) {
+        const largeur = 0.12 - i * 0.01;
+        const s = new THREE.Mesh(new THREE.BoxGeometry(largeur, 0.018, LONGUEUR_SEGMENT * 1.15), m);
+        s.castShadow = true;
+        this.echarpe.add(s);
+        this.segmentsEcharpe.push(s);
+      }
+    }
+    this.echarpePrete = false;
+
+    this.materiauAiles.color.setHex(tenue.membrane);
+    this.materiauAiles.emissive.setHex(new THREE.Color(tenue.membrane).multiplyScalar(0.2).getHex());
   }
 
   /** Position monde de la main qui tire le fil (1 = droite, -1 = gauche). */
@@ -170,6 +229,97 @@ export class Avatar {
 
     this.calculerOrientation(j);
     this.racine.quaternion.slerp(this.orientationCible, Math.min(1, ecoule * 14));
+
+    this.racine.updateMatrixWorld(true);
+    this.majAiles(j.etat === 'planeur');
+    this.majEcharpe(ecoule, temps);
+  }
+
+  private majAiles(visibles: boolean) {
+    const a = new THREE.Vector3();
+    for (let i = 0; i < 2; i++) {
+      const aile = this.ailes[i];
+      aile.visible = visibles;
+      if (!visibles) continue;
+      const { epaule, hanche } = this.cotes[i];
+      const main = i === 0 ? this.mainG : this.mainD;
+      const pos = aile.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const points = [epaule, main, hanche];
+      for (let k = 0; k < 3; k++) {
+        this.corps.worldToLocal(points[k].getWorldPosition(a));
+        pos.setXYZ(k, a.x, a.y, a.z);
+      }
+      pos.needsUpdate = true;
+      aile.geometry.computeVertexNormals();
+      aile.geometry.computeBoundingSphere();
+    }
+  }
+
+  private majEcharpe(ecoule: number, temps: number) {
+    const n = this.segmentsEcharpe.length;
+    if (!n) return;
+    const P = this.pointsEcharpe;
+    const A = this.anciensEcharpe;
+    while (P.length < n + 1) {
+      P.push(new THREE.Vector3());
+      A.push(new THREE.Vector3());
+    }
+    const ancre = this.attacheEcharpe.getWorldPosition(new THREE.Vector3());
+    if (!this.echarpePrete || P[0].distanceTo(ancre) > 8) {
+      for (let i = 0; i <= n; i++) {
+        P[i].copy(ancre).y -= i * LONGUEUR_SEGMENT;
+        A[i].copy(P[i]);
+      }
+      this.echarpePrete = true;
+    }
+    P[0].copy(ancre);
+    A[0].copy(ancre);
+
+    // Verlet : l'air freine fort (le tissu traîne derrière), un peu de gravité et de vent.
+    const amorti = Math.exp(-ecoule * 9);
+    const dt2 = ecoule * ecoule;
+    const v = new THREE.Vector3();
+    const air = this.vent.clone().multiplyScalar(ecoule);
+    for (let i = 1; i <= n; i++) {
+      // La vitesse du tissu tend vers celle de l'air.
+      v.subVectors(P[i], A[i]).sub(air).multiplyScalar(amorti).add(air);
+      A[i].copy(P[i]);
+      P[i].add(v).addScaledVector(VENT, dt2);
+      P[i].y -= 6 * dt2;
+      // Claquement : petite ondulation de plus en plus forte vers le bout.
+      const vitesse = v.length() / Math.max(1e-3, ecoule);
+      const ampli = Math.min(0.05, 0.004 + vitesse * 0.0012) * (i / n);
+      P[i].y += Math.sin(temps * 23 + i * 1.7) * ampli;
+    }
+    const d = new THREE.Vector3();
+    for (let iter = 0; iter < 6; iter++) {
+      for (let i = 1; i <= n; i++) {
+        d.subVectors(P[i], P[i - 1]);
+        const l = d.length();
+        if (l > 1e-6) P[i].copy(P[i - 1]).addScaledVector(d, LONGUEUR_SEGMENT / l);
+      }
+    }
+
+    // Segments placés dans le repère de l'avatar (ils suivent sa position entre deux poses).
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const largeur = new THREE.Vector3();
+    const normale = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      this.racine.worldToLocal(a.copy(P[i]));
+      this.racine.worldToLocal(b.copy(P[i + 1]));
+      const s = this.segmentsEcharpe[i];
+      s.position.addVectors(a, b).multiplyScalar(0.5);
+      // Ruban à plat : largeur à l'horizontale, face vers le haut (vue de la caméra de poursuite).
+      d.subVectors(b, a);
+      if (d.lengthSq() < 1e-8) continue;
+      d.normalize();
+      largeur.crossVectors(HAUT, d);
+      if (largeur.lengthSq() < 1e-4) largeur.set(1, 0, 0);
+      largeur.normalize();
+      normale.crossVectors(d, largeur);
+      s.quaternion.setFromRotationMatrix(this.m.makeBasis(largeur, normale, d));
+    }
   }
 
   private calculerOrientation(j: Joueur) {
