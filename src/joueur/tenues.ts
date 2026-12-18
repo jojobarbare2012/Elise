@@ -31,8 +31,8 @@ export interface Cote {
 export interface Habilleur {
   os: Record<Articulation, THREE.Group>;
   cotes: Cote[];
-  /** Matériau en aplats ; `lumineux` = émissif (visières, coutures). */
-  mat(couleur: number, lumineux?: number): THREE.Material;
+  /** Matériau en aplats ; `lumineux` = émissif (visières, coutures) ; `deuxFaces` pour les tissus ouverts. */
+  mat(couleur: number, lumineux?: number, deuxFaces?: boolean): THREE.Material;
   /** Ajoute un maillage à une articulation : position, rotation (x, y, z), échelle. */
   poser(
     geo: THREE.BufferGeometry,
@@ -57,7 +57,7 @@ export interface CouleursCorps {
 }
 
 export interface Tenue {
-  id: 'neon' | 'coursier' | 'phare';
+  id: string;
   nom: string;
   devise: string;
   corps: CouleursCorps;
@@ -243,7 +243,64 @@ const PHARE: Tenue = {
   },
 };
 
-export const TENUES: Tenue[] = [NEON, COURSIER, PHARE];
+// ---------------------------------------------------------------- Néon à capuche (choix retenu)
+// La combinaison Néon sous un sweat à capuche, capuche relevée : la visière brille dans
+// l'ombre de la capuche, les coutures restent visibles sur les jambes. Trois couleurs de sweat.
+
+function sweatACapuche(h: Habilleur, couleur: number, fonce: number) {
+  const sweat = h.mat(couleur);
+  const bord = h.mat(fonce);
+  const capuche = h.mat(couleur, undefined, true);
+  const cyan = h.mat(0x2fe0d2, 0x18b8ad);
+  const { os } = h;
+  // Corps du sweat, bas côtelé, poche ventrale.
+  h.poser(new THREE.CapsuleGeometry(0.186, 0.24, 4, 12), sweat, os.torse, [0, 0.3, 0], undefined, [1.15, 1, 0.86]);
+  h.poser(new THREE.TorusGeometry(0.165, 0.03, 6, 20), bord, os.torse, [0, 0.03, 0], HORIZONTAL, [1.12, 0.84, 1]);
+  h.poser(new THREE.BoxGeometry(0.2, 0.085, 0.03), bord, os.torse, [0, 0.13, 0.152]);
+  // Anneau Néon brodé sur la poitrine, cordons cyan.
+  h.poser(new THREE.TorusGeometry(0.036, 0.01, 6, 18), cyan, os.torse, [0, 0.36, 0.163]);
+  for (const c of [1, -1]) {
+    h.poser(new THREE.BoxGeometry(0.012, 0.12, 0.012), cyan, os.torse, [0.035 * c, 0.46, 0.15], [0.15, 0, 0.06 * c]);
+  }
+  // Capuche relevée : une coque ouverte sur le devant, qui laisse passer la visière.
+  const ouverture = 0.95;
+  h.poser(
+    new THREE.SphereGeometry(0.152, 20, 12, Math.PI / 2 + ouverture, Math.PI * 2 - 2 * ouverture, 0, Math.PI * 0.72),
+    capuche,
+    os.tete,
+    [0, 0.115, -0.012],
+    undefined,
+    [1.02, 1.08, 1.06],
+  );
+  // Manches longues jusqu'aux poignets (les cartouches de fil restent visibles).
+  for (const { epaule, coude } of h.cotes) {
+    h.poser(new THREE.CapsuleGeometry(0.07, 0.2, 4, 10), sweat, epaule, [0, -0.14, 0]);
+    h.poser(new THREE.CapsuleGeometry(0.064, 0.1, 4, 10), sweat, coude, [0, -0.08, 0]);
+    h.poser(new THREE.TorusGeometry(0.052, 0.02, 6, 14), bord, coude, [0, -0.185, 0], HORIZONTAL);
+  }
+}
+
+function neonCapuche(id: string, nomCouleur: string, couleur: number, fonce: number): Tenue {
+  return {
+    ...NEON,
+    id,
+    nom: `Sweat ${nomCouleur}`,
+    devise: 'Combinaison Néon, capuche relevée',
+    decorer(h) {
+      NEON.decorer(h);
+      sweatACapuche(h, couleur, fonce);
+    },
+  };
+}
+
+export const TENUES: Tenue[] = [
+  neonCapuche('neon-gris', 'gris chiné', 0x8d93a6, 0x676c80),
+  neonCapuche('neon-moutarde', 'moutarde', 0xf2b134, 0xc98a1e),
+  neonCapuche('neon-violet', 'violet', 0x6c4bd6, 0x4b33a3),
+  NEON,
+  COURSIER,
+  PHARE,
+];
 
 export function tenueParId(id: string | null | undefined): number {
   const i = TENUES.findIndex((t) => t.id === id);
@@ -253,13 +310,13 @@ export function tenueParId(id: string | null | undefined): number {
 /** Fabrique de matériaux partagée (un matériau par couleur). */
 export function fabriqueMateriaux() {
   const cache = new Map<string, THREE.Material>();
-  return (couleur: number, lumineux?: number): THREE.Material => {
-    const cle = `${couleur}/${lumineux ?? -1}`;
+  return (couleur: number, lumineux?: number, deuxFaces = false): THREE.Material => {
+    const cle = `${couleur}/${lumineux ?? -1}/${deuxFaces}`;
     let m = cache.get(cle);
     if (!m) {
       // Sans émissif explicite, une ombre propre légère garde les aplats lisibles de nuit.
       const emissif = lumineux ?? new THREE.Color(couleur).multiplyScalar(0.18).getHex();
-      m = materiauToon(couleur, { emissive: emissif });
+      m = materiauToon(couleur, { emissive: emissif, side: deuxFaces ? THREE.DoubleSide : THREE.FrontSide });
       cache.set(cle, m);
     }
     return m;

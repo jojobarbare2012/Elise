@@ -30,8 +30,8 @@ Ouvrir ensuite l'adresse affichée (http://localhost:5173) dans Chrome ou Edge,
 brancher la manette et appuyer sur un bouton pour qu'elle soit détectée.
 
 Paramètres d'adresse utiles : `?qualite=basse` (machine modeste), `?debug`
-(état du héros), `?demo` (le héros se balance tout seul), `?tenue=neon`,
-`coursier` ou `phare` (costume de départ), `?vitrine` (les trois tenues côte à côte,
+(état du héros), `?demo` (le héros se balance tout seul), `?tenue=neon-gris`,
+`neon-moutarde`, `neon-violet`, `neon`, `coursier` ou `phare` (costume de départ), `?vitrine` (les trois tenues côte à côte,
 voir `src/interface/vitrine.ts` pour les options de pose et d'angle).
 
 ## Commandes
@@ -47,7 +47,7 @@ voir `src/interface/vitrine.ts` pour les options de pose et d'angle).
 | Stick droit | Souris | Caméra (R3 / V pour recentrer) |
 | Vue / Share | H | Afficher ou masquer les commandes |
 | Croix haut | T | Revenir au point de départ |
-| Croix gauche / droite | 1, 2, 3 | Changer de tenue (Néon, Coursier, Phare) |
+| Croix gauche / droite | 1 à 6 | Changer de tenue (Néon à capuche en trois couleurs, puis Néon, Coursier, Phare) |
 
 Astuce : garder RT enfoncé et taper A quand on remonte en fin d'arc. Le fil suivant
 part tout seul dès qu'on redescend.

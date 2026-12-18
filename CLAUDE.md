@@ -25,8 +25,10 @@ Projet de Jonathan, séparé d'Élise : branche orpheline `claude/jeu-toile`.
 - `src/joueur/ancrages.ts` : choix des points d'accroche et des perches.
 - `src/joueur/avatar.ts` : personnage **provisoire** (à remplacer par le modèle choisi),
   avec écharpe simulée (Verlet) et ailes de planeur.
-- `src/joueur/tenues.ts` : les trois propositions de costume (Néon, Coursier, Phare).
-  Le héros sera généré par IA (Meshy ou Tripo), rigué avec Mixamo, à partir de la tenue retenue.
+- `src/joueur/tenues.ts` : les costumes. Choix retenu : la combinaison Néon avec un sweat à
+  capuche relevée (couleur du sweat à confirmer : gris chiné, moutarde ou violet). Les trois
+  propositions de départ (Néon, Coursier, Phare) restent jouables.
+  Le héros sera généré par IA (image de face, puis TRELLIS en local ou Tripo), rigué avec Mixamo.
 - `src/interface/vitrine.ts` : mode `?vitrine`, les tenues côte à côte pour les captures.
 - `src/rendu/` : matériaux cel-shading, ciel, post-traitement BD, panneaux publicitaires.
 - `src/camera/`, `src/interface/`, `src/noyau/` : caméra, HUD, entrées.

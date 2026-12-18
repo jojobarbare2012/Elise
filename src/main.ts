@@ -119,7 +119,7 @@ function demarrer() {
       <div class="sous-titre">Prototype · le balancement</div>
       <div class="invite">Appuie sur A / ✕ — ou clique</div>
       <div class="note">Manette recommandée. Au clavier : Z Q S D, souris, clic gauche pour se balancer.</div>
-      <div class="note tenues">Trois tenues à essayer : croix ← → (ou touches 1 2 3), même ici.</div>
+      <div class="note tenues">Tenues à essayer : croix ← → (ou touches 1 à ${TENUES.length}), même ici.</div>
     </div>`;
   if (!DEMO) document.body.appendChild(titre);
   const commencer = () => {
@@ -263,9 +263,8 @@ function demarrer() {
     if (entrees.consommer('reapparaitre')) joueur.reapparaitre(d.x, d.y, d.z);
     if (entrees.consommer('tenueSuivante')) changerTenue(avatar.numeroTenue + 1);
     if (entrees.consommer('tenuePrecedente')) changerTenue(avatar.numeroTenue - 1);
-    if (entrees.consommer('tenue1')) changerTenue(0);
-    if (entrees.consommer('tenue2')) changerTenue(1);
-    if (entrees.consommer('tenue3')) changerTenue(2);
+    const choix = entrees.consommerChoixTenue();
+    if (choix !== null && choix < TENUES.length) changerTenue(choix);
     hud.afficherAide(entrees.mode);
 
     // Commandes relatives à la caméra.

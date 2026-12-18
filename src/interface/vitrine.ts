@@ -5,6 +5,7 @@
 //   ?vitrine&vue=0.6         caméra décalée autour du groupe (radians)
 //   ?vitrine&pose=planeur    repos | course | balancement | planeur | air
 //   ?vitrine&nu              sans étiquettes (captures à recadrer)
+//   ?vitrine&tenues=3,4,5    tenues montrées (index dans TENUES ; par défaut les trois premières)
 
 import * as THREE from 'three';
 import { Avatar } from '../joueur/avatar';
@@ -52,8 +53,14 @@ export class Vitrine {
     this.camera = new THREE.PerspectiveCamera(30, aspect, 0.2, 6000);
 
     const ecart = this.pose === 'planeur' ? 2.1 : 1.5;
-    TENUES.forEach((tenue, i) => {
-      const avatar = new Avatar(i);
+    const choix = (p.get('tenues') ?? '0,1,2')
+      .split(',')
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 0 && n < TENUES.length)
+      .slice(0, 3);
+    choix.forEach((index, i) => {
+      const tenue = TENUES[index];
+      const avatar = new Avatar(index);
       scene.add(avatar.racine);
       this.avatars.push(avatar);
       const pos = this.centre.clone().addScaledVector(droite, (i - 1) * ecart);
@@ -71,7 +78,7 @@ export class Vitrine {
       });
       const etiquette = document.createElement('div');
       etiquette.className = 'etiquette-vitrine';
-      etiquette.innerHTML = `<b>${i + 1} · ${tenue.nom}</b><span>${tenue.devise}</span>`;
+      etiquette.innerHTML = `<b>${index + 1} · ${tenue.nom}</b><span>${tenue.devise}</span>`;
       etiquette.dataset.tenue = tenue.id;
       if (!p.has('nu')) document.body.appendChild(etiquette);
       this.etiquettes.push(etiquette);

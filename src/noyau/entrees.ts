@@ -19,10 +19,7 @@ export type Action =
   | 'reapparaitre'
   | 'pause'
   | 'tenuePrecedente'
-  | 'tenueSuivante'
-  | 'tenue1'
-  | 'tenue2'
-  | 'tenue3';
+  | 'tenueSuivante';
 
 const ZONE_MORTE = 0.17;
 
@@ -54,6 +51,7 @@ export class Entrees {
   private gachetteGauchePrecedente = false;
   private clicGauche = false;
   private indexManette = -1;
+  private choixTenue: number | null = null;
   pointeurVerrouille = false;
 
   constructor(private readonly cible: HTMLElement) {
@@ -113,13 +111,10 @@ export class Entrees {
       KeyT: 'reapparaitre',
       Escape: 'pause',
       KeyV: 'recentrer',
-      Digit1: 'tenue1',
-      Digit2: 'tenue2',
-      Digit3: 'tenue3',
-      Numpad1: 'tenue1',
-      Numpad2: 'tenue2',
-      Numpad3: 'tenue3',
     };
+    // Chiffres 1 à 9 (rangée du haut ou pavé numérique) : choisir une tenue.
+    const chiffre = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (chiffre) this.choixTenue = Number(chiffre[1]) - 1;
     const a = action[e.code];
     if (a) {
       this.appuis.add(a);
@@ -206,6 +201,13 @@ export class Entrees {
       return true;
     }
     return false;
+  }
+
+  /** Tenue demandée au clavier (index), une seule fois. */
+  consommerChoixTenue(): number | null {
+    const c = this.choixTenue;
+    this.choixTenue = null;
+    return c;
   }
 
   lireSouris(): [number, number] {

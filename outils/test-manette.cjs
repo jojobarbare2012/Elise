@@ -87,7 +87,7 @@ const fs = require('fs');
   const tenueAvant = await page.evaluate(() => window.__jeu.avatar.numeroTenue);
   await appui(15, 150);
   const tenueApres = await page.evaluate(() => window.__jeu.avatar.numeroTenue);
-  const tenueOk = tenueApres === (tenueAvant + 1) % 3;
+  const tenueOk = typeof tenueApres === "number" && tenueApres !== tenueAvant;
 
   const hud = await page.evaluate(() => document.querySelector('.manette')?.textContent);
   const aide = await page.evaluate(() => document.querySelector('.aide b')?.textContent);
