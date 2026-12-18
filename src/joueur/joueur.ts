@@ -689,7 +689,8 @@ export class Joueur {
           }
         } else if (Math.abs(ct.normale.y) < 0.3) {
           const entrant = -vitesseAvant.dot(ct.normale);
-          const versLeMur = this.etat !== 'sol' || this.vitessePlusQue(P.vitesseSprint * 0.75);
+          const vhAvant = Math.hypot(vitesseAvant.x, vitesseAvant.z);
+          const versLeMur = this.etat !== 'sol' || vhAvant > P.vitesseSprint * 0.75;
           if (versLeMur && entrant > 1.5 && this.etat !== 'mur') {
             this.vitesse.copy(vitesseAvant);
             this.entrerMur(ct.normale, ct.boite, this.etat);
@@ -720,10 +721,6 @@ export class Joueur {
       this.evenements.push({ type: 'eau' });
     }
     this.mettreAJourOrientation();
-  }
-
-  private vitessePlusQue(s: number): boolean {
-    return Math.hypot(this.vitesse.x, this.vitesse.z) > s;
   }
 
   private mettreAJourOrientation() {

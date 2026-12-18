@@ -1,0 +1,142 @@
+// Tests des mécaniques de déplacement, hors navigateur.
+// Lancer : npm test
+
+import { Vector3 } from 'three';
+import { PHYSIQUE } from '../src/config';
+import { genererVille, type Boite } from '../src/monde/ville';
+import { MondePhysique } from '../src/monde/collision';
+import { Joueur, commandesVides, type Commandes, type Evenement } from '../src/joueur/joueur';
+import { chercherPerche } from '../src/joueur/ancrages';
+
+const ville = genererVille();
+const monde = new MondePhysique(ville);
+const dt = PHYSIQUE.pasFixe;
+let echecs = 0;
+
+function verifier(nom: string, ok: boolean, detail: string) {
+  console.log(`${ok ? 'OK  ' : 'ÉCHEC'} ${nom} — ${detail}`);
+  if (!ok) echecs++;
+}
+
+function simuler(j: Joueur, secondes: number, regler: (c: Commandes, t: number) => void): Evenement[] {
+  const c = commandesVides();
+  const evts: Evenement[] = [];
+  for (let t = 0; t < secondes; t += dt) {
+    c.saut = c.propulsion = c.perche = c.planeur = false;
+    regler(c, t);
+    j.pas(dt, c, monde);
+    evts.push(...j.evenements);
+    j.evenements.length = 0;
+  }
+  return evts;
+}
+
+// Un immeuble assez haut, avec de la place devant sa façade sud.
+const cible = ville.batiments
+  .map((b) => b.etages[0])
+  .find((e) => e.maxY > 60 && e.maxY < 120 && ville.rues.some((z) => Math.abs(e.maxZ - (z - ville.largeurRue / 2 - ville.trottoir)) < 3)) as Boite;
+
+// 1. Course sur un mur : sprint vers la façade, on doit monter puis passer le sommet.
+{
+  const x = (cible.minX + cible.maxX) / 2;
+  const j = new Joueur(x, PHYSIQUE.rayonJoueur, cible.maxZ + 12);
+  const evts = simuler(j, 8, (c) => {
+    c.direction.set(0, 0, -1);
+    c.vue.set(0, 0, -1);
+    c.balancer = true; // sprint au sol, course sur le mur
+  });
+  const mur = evts.some((e) => e.type === 'mur');
+  const sommet = evts.some((e) => e.type === 'sommet');
+  verifier('Course sur les murs', mur && sommet, `mur=${mur} sommet=${sommet} hauteur finale ${j.position.y.toFixed(0)} m (toit à ${cible.maxY.toFixed(0)} m)`);
+}
+
+// 2. Point de perche : viser un coin de toit, y filer, se percher, puis bondir.
+{
+  const x = (cible.minX + cible.maxX) / 2;
+  const depart = new Vector3(x, 30, cible.maxZ + 40);
+  const j = new Joueur(depart.x, depart.y, depart.z);
+  const vise = new Vector3(cible.minX, cible.maxY, cible.maxZ).sub(depart).normalize();
+  const perche = chercherPerche(monde, j.position, j.position, vise);
+  let etats = new Set<string>();
+  let vyMax = 0;
+  simuler(j, 5, (c, t) => {
+    c.vue.copy(vise);
+    c.cibleperche = perche;
+    if (t < dt) c.perche = true;
+    if (t > 3 && t < 3 + dt) c.saut = true;
+    etats.add(j.etat);
+    vyMax = Math.max(vyMax, j.vitesse.y);
+  });
+  verifier(
+    'Point de perche',
+    !!perche && etats.has('zip') && etats.has('perche') && vyMax > 15,
+    `cible=${perche ? perche.toArray().map((v) => v.toFixed(0)).join(',') : 'aucune'} états=${[...etats].join('>')} élan vertical max ${vyMax.toFixed(0)} m/s`,
+  );
+  etats = new Set();
+}
+
+// 3. Planeur : on ouvre les ailes en hauteur, la chute doit ralentir et l'élan rester.
+{
+  const j = new Joueur(0, 400, 0);
+  j.vitesse.set(0, -5, -20);
+  let vy = 0;
+  let vh = 0;
+  simuler(j, 4, (c, t) => {
+    if (t < dt) c.planeur = true;
+    if (t > 3.5) {
+      vy = j.vitesse.y;
+      vh = Math.hypot(j.vitesse.x, j.vitesse.z);
+    }
+  });
+  verifier('Planeur', j.etat === 'planeur' && vy > -12 && vh > 15, `état=${j.etat} chute ${vy.toFixed(1)} m/s, vitesse horizontale ${vh.toFixed(1)} m/s`);
+}
+
+// 4. Plongeon : plus rapide qu'une chute normale.
+{
+  const normal = new Joueur(0, 600, 0);
+  simuler(normal, 5, () => {});
+  const pique = new Joueur(0, 600, 0);
+  simuler(pique, 5, (c) => {
+    c.plongeon = true;
+  });
+  verifier(
+    'Plongeon',
+    -pique.vitesse.y > -normal.vitesse.y + 10,
+    `chute normale ${(-normal.vitesse.y * 3.6).toFixed(0)} km/h, en piqué ${(-pique.vitesse.y * 3.6).toFixed(0)} km/h`,
+  );
+}
+
+// 5. Propulsion avant : gain de vitesse immédiat.
+{
+  const j = new Joueur(0, 300, 0);
+  j.vitesse.set(0, 0, -10);
+  simuler(j, 0.05, (c, t) => {
+    c.vue.set(0, 0, -1);
+    if (t < dt) c.propulsion = true;
+  });
+  verifier('Propulsion', j.vitesse.length() >= PHYSIQUE.propulsion.vitesse - 1, `vitesse ${(j.vitesse.length() * 3.6).toFixed(0)} km/h`);
+}
+
+// 6. Balancement : jamais au sol, jamais dans un mur, sur 20 s gâchette maintenue.
+{
+  const d = ville.depart;
+  const j = new Joueur(d.x, d.y, d.z);
+  const avenue = ville.avenues.reduce((a, b) => (Math.abs(b - d.x) < Math.abs(a - d.x) ? b : a));
+  let hMin = Infinity;
+  const evts = simuler(j, 20, (c, t) => {
+    c.direction.set(Math.max(-0.8, Math.min(0.8, (avenue - j.position.x) * 0.08)), 0, -1).normalize();
+    c.vue.copy(c.direction);
+    c.balancer = true;
+    if (j.etat === 'sol') c.saut = true;
+    if (t > 3 && j.etat === 'balancement') hMin = Math.min(hMin, j.position.y);
+  });
+  const accroches = evts.filter((e) => e.type === 'accroche').length;
+  const murs = evts.filter((e) => e.type === 'mur').length;
+  verifier('Balancement en chaîne', accroches >= 10 && murs <= 1 && hMin > 2, `${accroches} accroches, ${murs} murs, hauteur min en balancement ${hMin.toFixed(1)} m`);
+}
+
+if (echecs > 0) {
+  console.log(`\n${echecs} test(s) en échec`);
+  process.exit(1);
+}
+console.log('\nTout est bon.');

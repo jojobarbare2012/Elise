@@ -9,13 +9,15 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "sim": "tsx outils/simulation-balancement.ts"
+    "sim": "tsx outils/simulation-balancement.ts",
+    "test": "tsx outils/test-mecaniques.ts"
   },
   "dependencies": {
     "@fontsource/bangers": "^5.3.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

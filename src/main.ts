@@ -23,6 +23,7 @@ import { Hud } from './interface/hud';
 const parametres = new URLSearchParams(location.search);
 const QUALITE = parametres.get('qualite') === 'basse' ? 'basse' : 'haute';
 const DEMO = parametres.has('demo'); // le héros se balance tout seul (tests, captures)
+const DEBUG = parametres.has('debug'); // affiche l'état du héros
 
 function demarrer() {
   const chargement = document.querySelector('.chargement');
@@ -315,7 +316,7 @@ function demarrer() {
     hud.mettreAJour(
       joueur.vitesseKmh,
       joueur.position.y - PHYSIQUE.rayonJoueur,
-      `${joueur.etat} · ${ips.toFixed(0)} i/s`,
+      DEBUG ? `${joueur.etat} · ${ips.toFixed(0)} i/s` : `${ips.toFixed(0)} i/s`,
       entrees.manetteConnectee ? 'Manette connectée' : 'Pas de manette — appuie sur un bouton pour la détecter',
     );
     hud.placerReticule(joueur.etat === 'zip' ? null : cibleperche, cam.camera);
