@@ -8,6 +8,9 @@ import { MondePhysique } from '../src/monde/collision';
 import { Joueur, commandesVides, type Commandes, type Evenement } from '../src/joueur/joueur';
 import { chercherPerche } from '../src/joueur/ancrages';
 import { ORDRE_OS, normaliser, riguer } from '../src/joueur/rig-heros';
+import { poseCible, poseNeutre, poseFinie, type ContextePose } from '../src/joueur/poses';
+import { RessortRotation } from '../src/joueur/ressorts';
+import { Quaternion, Euler } from 'three';
 import { readFileSync } from 'node:fs';
 
 const ville = genererVille();
@@ -171,11 +174,55 @@ const cible = ville.batiments
     if (Math.abs(somme - 1) > 1e-3) sommesFausses++;
   }
   const plausible =
-    r.epauleX > 0.12 && r.epauleX < 0.3 && r.brasY > 0.7 && r.brasY < 1.0 && r.entrejambeY > 0.1 && r.entrejambeY < 0.4 && r.hancheX > 0.05 && r.hancheX < 0.2;
+    r.epauleX > 0.12 && r.epauleX < 0.3 && r.brasY > 0.7 && r.brasY < 1.0 && r.entrejambeY > 0.1 && r.entrejambeY < 0.4 && r.hancheX > 0.05 && r.hancheX < 0.2 &&
+    r.poitrineY > r.tailleY && r.poitrineY < r.aisselleY && r.chevilleY > r.piedY + 0.05 && r.chevilleY < r.genouY - 0.25 && r.chevilleX < 0.25;
   verifier(
     'Squelette du héros 3D',
     plausible && sommesFausses === 0 && basSurBras === 0,
     `épaules ±${r.epauleX.toFixed(2)} m à ${(r.brasY + 0.55).toFixed(2)} m du sol, entrejambe à ${(r.entrejambeY + 0.55).toFixed(2)} m, ${basSurBras} sommet(s) du bas sur les bras`,
+  );
+}
+
+// 8. Poses du héros : tous les états, toutes les allures, figures et réceptions donnent des
+// angles finis ; les ressorts des os rejoignent leur cible sans s'emballer.
+{
+  const p = poseNeutre();
+  const c: ContextePose = {
+    temps: 0, etat: 'sol', plonge: false, vitesse: 0, vitesseH: 0, vitesseY: 0, pente: 0, phase: 0, tenant: 1, lacet: 0,
+    flexion: 0, envol: 0, meneuse: 1, figure: null, avanceeFigure: 0, reception: null, avanceeReception: 0, vitesseMur: 0,
+  };
+  let poses = 0;
+  let fausses = 0;
+  let maxAngle = 0;
+  const etats = ['sol', 'air', 'balancement', 'mur', 'zip', 'perche', 'planeur'] as const;
+  for (const etat of etats)
+    for (const v of [0, 1, 3, 7.5, 12, 17, 30, 45])
+      for (const vy of [-35, -12, 0, 6, 12])
+        for (const extra of [0, 1, 2, 3, 4]) {
+          Object.assign(c, {
+            etat, vitesse: Math.hypot(v, vy), vitesseH: v, vitesseY: vy, pente: vy / Math.max(1, Math.hypot(v, vy)),
+            phase: (extra * 0.23 + v * 0.07) % 1, temps: extra * 1.7 + v, tenant: extra % 2 ? -1 : 1, lacet: extra - 2,
+            flexion: extra * 0.15, envol: extra === 2 ? 0.6 : 0, plonge: extra === 3 && etat === 'air', vitesseMur: etat === 'mur' ? v : 0,
+            figure: etat === 'air' && extra === 4 ? (['salto', 'vrille', 'toupie'] as const)[Math.floor(v) % 3] : null,
+            avanceeFigure: (vy + 35) / 47,
+            reception: etat === 'sol' && extra >= 3 ? (extra === 3 ? 'genou' : 'roulade') : null,
+            avanceeReception: (vy + 35) / 47,
+          });
+          poseCible(p, c);
+          poses++;
+          if (!poseFinie(p)) fausses++;
+          for (const a of ORDRE_OS) for (const x of p[a]) maxAngle = Math.max(maxAngle, Math.abs(x));
+        }
+  const ressort = new RessortRotation(8, 0.7);
+  const cible = new Quaternion().setFromEuler(new Euler(2.6, -0.4, 1.2));
+  for (let t = 0; t < 0.6; t += 1 / 60) ressort.suivre(cible, 1 / 60, 1);
+  const ecart = ressort.q.angleTo(cible);
+  const lent = new RessortRotation(8, 0.7);
+  lent.suivre(cible, 0.1, 1); // une image très longue : stable grâce aux sous-pas
+  verifier(
+    'Poses du héros',
+    fausses === 0 && maxAngle < 3.3 && ecart < 0.02 && Number.isFinite(lent.q.w),
+    `${poses} poses, ${fausses} non finies, angle max ${maxAngle.toFixed(2)} rad, ressort à ${(ecart * 57.3).toFixed(2)}° de sa cible après 0,6 s`,
   );
 }
 

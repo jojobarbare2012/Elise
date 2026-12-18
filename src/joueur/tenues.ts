@@ -10,6 +10,7 @@ import { materiauToon } from '../rendu/materiaux';
 export type Articulation =
   | 'bassin'
   | 'torse'
+  | 'poitrine'
   | 'tete'
   | 'epauleG'
   | 'coudeG'
@@ -17,8 +18,10 @@ export type Articulation =
   | 'coudeD'
   | 'hancheG'
   | 'genouG'
+  | 'chevilleG'
   | 'hancheD'
-  | 'genouD';
+  | 'genouD'
+  | 'chevilleD';
 
 /** Un côté du corps : 1 = gauche (+x local), -1 = droite. */
 export interface Cote {
@@ -27,6 +30,7 @@ export interface Cote {
   coude: THREE.Bone;
   hanche: THREE.Bone;
   genou: THREE.Bone;
+  cheville: THREE.Bone;
 }
 
 export interface Habilleur {

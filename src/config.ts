@@ -101,10 +101,14 @@ export const PHYSIQUE = {
 
 export const CAMERA = {
   distance: 4.3,
-  distanceVitesse: 3.0, // recul supplémentaire à pleine vitesse
+  distanceVitesse: 1.7, // recul supplémentaire à pleine vitesse
   hauteur: 1.7,
   fovBase: 64,
-  fovVitesse: 26, // élargissement à pleine vitesse
+  fovVitesse: 17, // élargissement à pleine vitesse
+  // Part du retard du ressort compensée en visant là où le héros sera : la caméra reste
+  // derrière lui sans le perdre (le héros garde une bonne taille à l'écran à pleine vitesse).
+  compensationRetard: 0.75,
+  ecartMax: 1.3, // distance maximale, en multiple de la distance voulue
   vitesseRef: 55, // vitesse « pleine » pour les effets
   sensibiliteManette: 3.2,
   sensibiliteSouris: 0.0023,
@@ -114,5 +118,21 @@ export const CAMERA = {
 };
 
 export const RENDU = {
-  imagesParSecondePersonnage: 12, // animation « en deux » façon film d'animation
+  // 0 = animation fluide. 12 = poses tenues deux images (« en deux », façon film
+  // d'animation) : le corps reste fluide, seuls les membres sont échantillonnés.
+  imagesParSecondePersonnage: 0,
+};
+
+// Animation du personnage : les os suivent leur pose par des ressorts amortis.
+export const ANIMATION = {
+  souplesse: 1, // multiplie la fréquence de tous les ressorts des os (< 1 : plus mou)
+  frequenceOrientation: 5.5, // Hz : le corps entier se tourne et se penche
+  amortissementOrientation: 0.82,
+  transition: 0.3, // s : un changement d'état assouplit les ressorts pendant ce temps
+  inclinaisonSol: 0.022, // rad par m/s² : on se penche dans les virages et les accélérations
+  inclinaisonMax: 0.4, // rad
+  penteElan: 0.55, // en l'air à grande vitesse, le corps se couche dans le sens du vol
+  redressementFil: 0.6, // au balancement, le corps se redresse vers la verticale (0 : dans l'axe du fil)
+  regard: 0.85, // part du regard (la tête suit la trajectoire, le paysage, la cible)
+  regardMax: 1.1, // rad au-delà de la pose
 };

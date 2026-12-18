@@ -84,6 +84,8 @@ export class CameraPoursuite {
     );
     const pivot = cible.clone().add(new THREE.Vector3(0, CAMERA.hauteur * 0.6, 0));
     const voulue = pivot.clone().addScaledVector(dir, distance);
+    // Le ressort traîne de v / raideur : on vise d'autant plus loin devant.
+    const avance = j.vitesse.clone().multiplyScalar(CAMERA.compensationRetard / CAMERA.ressort);
 
     // Collision : la caméra ne traverse pas les murs.
     const versCam = voulue.clone().sub(pivot);
@@ -98,10 +100,10 @@ export class CameraPoursuite {
     }
     // Ressort : un peu de retard donne la sensation de vitesse, sans perdre le joueur.
     const k = 1 - Math.exp(-CAMERA.ressort * dt);
-    this.position.lerp(voulue, k);
+    this.position.lerp(voulue.clone().add(avance), k);
     // Jamais trop loin derrière, même à pleine vitesse.
     const ecart = this.position.distanceTo(pivot);
-    const maxEcart = distance * 1.6;
+    const maxEcart = distance * CAMERA.ecartMax;
     if (ecart > maxEcart) this.position.sub(pivot).multiplyScalar(maxEcart / ecart).add(pivot);
 
     // Point regardé : légèrement devant le joueur dans le sens de la course.

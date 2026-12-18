@@ -26,6 +26,8 @@ import { Hud } from './interface/hud';
 const parametres = new URLSearchParams(location.search);
 const QUALITE = parametres.get('qualite') === 'basse' ? 'basse' : 'haute';
 const DEMO = parametres.has('demo'); // le héros se balance tout seul (tests, captures)
+// Tournage image par image (outils/film.cjs) : pas de 1/30 s, images avancées à la demande.
+const FILM = parametres.has('film');
 const DEBUG = parametres.has('debug'); // affiche l'état du héros
 const VITRINE = parametres.has('vitrine'); // les trois tenues côte à côte (voir interface/vitrine.ts)
 const PHOTO = parametres.get('photo'); // point de vue fixe pour comparer le rendu (voir interface/photo.ts)
@@ -122,7 +124,7 @@ function demarrer() {
   redimensionner();
 
   // ---------------------------------------------------------------- Écran titre
-  let enJeu = DEMO;
+  let enJeu = DEMO || FILM;
   const titre = document.createElement('div');
   titre.className = 'ecran-titre';
   titre.innerHTML = `<div class="carte">
@@ -132,7 +134,8 @@ function demarrer() {
       <div class="note">Manette recommandée. Au clavier : Z Q S D, souris, clic gauche pour se balancer.</div>
       <div class="note tenues">Tenues à essayer : croix ← → (ou touches 1 à ${TENUES.length}), même ici.</div>
     </div>`;
-  if (!DEMO && !vuePhoto) document.body.appendChild(titre);
+  if (!DEMO && !FILM && !vuePhoto) document.body.appendChild(titre);
+  if (FILM) document.body.classList.add('photo');
   const commencer = () => {
     if (enJeu) return;
     enJeu = true;
@@ -253,9 +256,19 @@ function demarrer() {
   let ips = 60;
   let chronoIps = 0;
 
+  const film = { reste: 0 };
+  const fenetre = window as unknown as Record<string, unknown>;
+  if (FILM) fenetre.__filmer = (n: number) => (film.reste += n);
+  fenetre.__filmReste = () => film.reste;
+
   const image = (maintenant: number) => {
     requestAnimationFrame(image);
-    const dt = Math.min(0.1, (maintenant - precedent) / 1000);
+    if (FILM) {
+      precedent = maintenant;
+      if (film.reste <= 0) return;
+      film.reste--;
+    }
+    const dt = FILM ? 1 / 30 : Math.min(0.1, (maintenant - precedent) / 1000);
     precedent = maintenant;
     temps += dt;
     compteurImages++;
@@ -295,6 +308,8 @@ function demarrer() {
     if (entrees.consommer('perche')) cmd.perche = true;
     if (entrees.consommer('planeur')) cmd.planeur = true;
     if (DEMO) piloteDemo(cmd, tempsJeu);
+    const pilote = fenetre.__pilote as ((c: typeof cmd, t: number) => void) | undefined;
+    if (pilote) pilote(cmd, tempsJeu);
     if (tempsJeu > 25) hud.replierAide();
 
     // Point de perche visé (dans l'axe de la caméra).
@@ -334,6 +349,9 @@ function demarrer() {
     const [sx, sy] = entrees.lireSouris();
     const orbite = enJeu || vuePhoto ? 0 : 0.12;
     cam.mettreAJour(dt, posRendu, joueur, entrees.cameraX + orbite, entrees.cameraY, sx, sy, monde);
+    // Tournage (outils/film.cjs) : une caméra imposée, par exemple de profil.
+    const cameraFilm = fenetre.__cameraFilm as ((c: THREE.PerspectiveCamera, p: THREE.Vector3) => void) | undefined;
+    if (cameraFilm) cameraFilm(cam.camera, posRendu);
 
     centrerOmbre(posRendu);
 

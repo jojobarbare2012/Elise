@@ -1,6 +1,6 @@
 // Squelette automatique pour un héros généré par IA (un seul maillage en T-pose,
 // tourné vers +Z, y vers le haut). On mesure le corps (bras, aisselles, entrejambe…),
-// on place les 11 articulations de l'avatar, puis on répartit les poids de peau par
+// on place les 14 articulations de l'avatar, puis on répartit les poids de peau par
 // zones, avec des fondus aux articulations. Pas de Mixamo : les poses procédurales du
 // jeu animent directement le modèle. Fonctions pures (aucun DOM) : testables dans Node.
 
@@ -11,6 +11,7 @@ import type { Articulation } from './tenues';
 export const ORDRE_OS: Articulation[] = [
   'bassin',
   'torse',
+  'poitrine',
   'tete',
   'epauleG',
   'coudeG',
@@ -18,8 +19,10 @@ export const ORDRE_OS: Articulation[] = [
   'coudeD',
   'hancheG',
   'genouG',
+  'chevilleG',
   'hancheD',
   'genouD',
+  'chevilleD',
 ];
 const OS = Object.fromEntries(ORDRE_OS.map((a, i) => [a, i])) as Record<Articulation, number>;
 
@@ -41,7 +44,15 @@ export interface Reperes {
   bassinY: number;
   hancheX: number;
   genouY: number;
+  /** Axe des jambes au genou et à la cheville (|x|, z). */
+  genouX: number;
+  genouZ: number;
+  chevilleY: number;
+  chevilleX: number;
+  chevilleZ: number;
   tailleY: number;
+  /** Bas de la cage thoracique : la colonne plie aussi là. */
+  poitrineY: number;
   couY: number;
 }
 
@@ -191,6 +202,28 @@ export function riguer(positions: Float32Array, index?: ArrayLike<number>): RigH
   const genouY = yMin + (hancheY - yMin) * 0.5;
   const tailleY = bassinY + 0.06 * H;
   const couY = dessusBrasY + 0.012 * H;
+  const poitrineY = tailleY + 0.45 * (aisselleY - tailleY);
+  // Cheville : à 6 % de la hauteur. L'axe de la jambe (x, z) se mesure un peu plus haut,
+  // sur le bas du tibia, pour ne pas compter l'avant du pied.
+  const chevilleY = yMin + 0.06 * H;
+  const axeJambe = (y0: number, y1: number, defautX: number) => {
+    const xs: number[] = [];
+    const zs: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const y = py(i);
+      if (y < y0 || y > y1) continue;
+      xs.push(Math.abs(px(i)));
+      zs.push(positions[i * 3 + 2]);
+    }
+    if (xs.length < 8) return { x: defautX, z: 0 };
+    return { x: (centile(xs, 0.08) + centile(xs, 0.92)) / 2, z: (centile(zs, 0.05) + centile(zs, 0.95)) / 2 };
+  };
+  const axeCheville = axeJambe(chevilleY + 0.03, chevilleY + 0.07, hancheX);
+  const axeGenou = axeJambe(genouY - 0.02, genouY + 0.02, (hancheX + axeCheville.x) / 2);
+  const chevilleX = axeCheville.x;
+  const chevilleZ = axeCheville.z;
+  const genouX = axeGenou.x;
+  const genouZ = axeGenou.z;
 
   const reperes: Reperes = {
     hauteur: H,
@@ -207,7 +240,13 @@ export function riguer(positions: Float32Array, index?: ArrayLike<number>): RigH
     bassinY,
     hancheX,
     genouY,
+    genouX,
+    genouZ,
+    chevilleY,
+    chevilleX,
+    chevilleZ,
     tailleY,
+    poitrineY,
     couY,
   };
 
@@ -216,15 +255,18 @@ export function riguer(positions: Float32Array, index?: ArrayLike<number>): RigH
   const positionsOs: Record<Articulation, THREE.Vector3> = {
     bassin: new THREE.Vector3(0, bassinY, 0),
     torse: new THREE.Vector3(0, tailleY - bassinY, 0),
-    tete: new THREE.Vector3(0, couY - tailleY, 0),
-    epauleG: new THREE.Vector3(epauleX, brasY - tailleY, 0),
-    epauleD: new THREE.Vector3(-epauleX, brasY - tailleY, 0),
+    poitrine: new THREE.Vector3(0, poitrineY - tailleY, 0),
+    tete: new THREE.Vector3(0, couY - poitrineY, 0),
+    epauleG: new THREE.Vector3(epauleX, brasY - poitrineY, 0),
+    epauleD: new THREE.Vector3(-epauleX, brasY - poitrineY, 0),
     coudeG: new THREE.Vector3(0, -(coudeX - epauleX) / cos, 0),
     coudeD: new THREE.Vector3(0, -(coudeX - epauleX) / cos, 0),
     hancheG: new THREE.Vector3(hancheX, hancheY - bassinY, 0),
     hancheD: new THREE.Vector3(-hancheX, hancheY - bassinY, 0),
-    genouG: new THREE.Vector3(0, genouY - hancheY, 0),
-    genouD: new THREE.Vector3(0, genouY - hancheY, 0),
+    genouG: new THREE.Vector3(genouX - hancheX, genouY - hancheY, genouZ),
+    genouD: new THREE.Vector3(-(genouX - hancheX), genouY - hancheY, genouZ),
+    chevilleG: new THREE.Vector3(chevilleX - genouX, chevilleY - genouY, chevilleZ - genouZ),
+    chevilleD: new THREE.Vector3(-(chevilleX - genouX), chevilleY - genouY, chevilleZ - genouZ),
   };
   const main = new THREE.Vector3(0, -(mainX - coudeX) / cos, 0);
 
@@ -253,19 +295,24 @@ export function riguer(positions: Float32Array, index?: ArrayLike<number>): RigH
     const reste = 1 - bras;
     const jambe = fondu(bassinY + 0.01, bassinY - 0.09, y);
     const tibia = fondu(genouY + 0.045, genouY - 0.045, y);
+    const pied = fondu(chevilleY + 0.025, chevilleY - 0.02, y);
     const partG = fondu(-0.02, 0.02, x);
     w[OS.hancheG] += reste * jambe * (1 - tibia) * partG;
-    w[OS.genouG] += reste * jambe * tibia * partG;
+    w[OS.genouG] += reste * jambe * tibia * (1 - pied) * partG;
+    w[OS.chevilleG] += reste * jambe * tibia * pied * partG;
     w[OS.hancheD] += reste * jambe * (1 - tibia) * (1 - partG);
-    w[OS.genouD] += reste * jambe * tibia * (1 - partG);
+    w[OS.genouD] += reste * jambe * tibia * (1 - pied) * (1 - partG);
+    w[OS.chevilleD] += reste * jambe * tibia * pied * (1 - partG);
 
-    // Tronc : bassin, torse, tête.
+    // Tronc : bassin, torse (taille), poitrine, tête.
     const tronc = reste * (1 - jambe);
     const tete = fondu(couY - 0.015, couY + 0.07, y);
     const haut = fondu(tailleY - 0.06, tailleY + 0.08, y);
+    const cage = fondu(poitrineY - 0.07, poitrineY + 0.07, y);
     w[OS.tete] += tronc * tete;
-    w[OS.torse] += tronc * (1 - tete) * haut;
-    w[OS.bassin] += tronc * (1 - tete) * (1 - haut);
+    w[OS.poitrine] += tronc * (1 - tete) * cage;
+    w[OS.torse] += tronc * (1 - tete) * (1 - cage) * haut;
+    w[OS.bassin] += tronc * (1 - tete) * (1 - cage) * (1 - haut);
 
     // Les quatre os les plus forts, normalisés.
     ordre.sort((p, q) => w[q] - w[p]);
