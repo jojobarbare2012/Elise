@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu d'un modèle</title>
+<!-- Outil : aperçu d'un modèle GLB sous plusieurs angles (utilisé par apercu-modele.cjs).
+     Servi depuis la racine du projet : /outils/apercu-modele.html?modele=/captures/modele/x.glb -->
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<style>html,body{margin:0;height:100%;background:#2a2540;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const p = new URLSearchParams(location.search);
+const rendu = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+rendu.setSize(innerWidth, innerHeight);
+rendu.setPixelRatio(devicePixelRatio);
+rendu.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(rendu.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a2540);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x554466, 1.6));
+const soleil = new THREE.DirectionalLight(0xffffff, 1.6);
+soleil.position.set(2, 3, 4);
+scene.add(soleil);
+
+const gltf = await new GLTFLoader().loadAsync(p.get('modele'));
+const modele = gltf.scene;
+modele.traverse((o) => {
+  if (o.isMesh) {
+    o.geometry.computeVertexNormals();
+    if (p.has('fil')) o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true });
+  }
+});
+scene.add(modele);
+const boite = new THREE.Box3().setFromObject(modele);
+const centre = boite.getCenter(new THREE.Vector3());
+const taille = boite.getSize(new THREE.Vector3());
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 100);
+const angle = Number(p.get('angle') ?? 0); // 0 = de face (+Z), PI/2 = profil
+const d = Math.max(taille.x, taille.y) * 2.2;
+cam.position.set(centre.x + Math.sin(angle) * d, centre.y + taille.y * 0.05, centre.z + Math.cos(angle) * d);
+cam.lookAt(centre);
+rendu.render(scene, cam);
+window.__infos = { taille: taille.toArray(), centre: centre.toArray() };
+window.__pret = true;
+</script>
+</body>
+</html>

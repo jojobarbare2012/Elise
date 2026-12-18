@@ -5,7 +5,7 @@
 //   ?vitrine&vue=0.6         caméra décalée autour du groupe (radians)
 //   ?vitrine&pose=planeur    repos | course | balancement | planeur | air
 //   ?vitrine&nu              sans étiquettes (captures à recadrer)
-//   ?vitrine&tenues=3,4,5    tenues montrées (index dans TENUES ; par défaut les trois premières)
+//   ?vitrine&tenues=0,4,5    tenues montrées (index dans TENUES, trois au plus ; par défaut 0,1,2)
 
 import * as THREE from 'three';
 import { Avatar } from '../joueur/avatar';
@@ -63,7 +63,7 @@ export class Vitrine {
       const avatar = new Avatar(index);
       scene.add(avatar.racine);
       this.avatars.push(avatar);
-      const pos = this.centre.clone().addScaledVector(droite, (i - 1) * ecart);
+      const pos = this.centre.clone().addScaledVector(droite, (i - (choix.length - 1) / 2) * ecart);
       if (this.pose === 'planeur' || this.pose === 'air' || this.pose === 'balancement') pos.y += 1.2;
       this.faux.push({
         etat: 'sol',

@@ -7,6 +7,8 @@ import { genererVille, type Boite } from '../src/monde/ville';
 import { MondePhysique } from '../src/monde/collision';
 import { Joueur, commandesVides, type Commandes, type Evenement } from '../src/joueur/joueur';
 import { chercherPerche } from '../src/joueur/ancrages';
+import { ORDRE_OS, normaliser, riguer } from '../src/joueur/rig-heros';
+import { readFileSync } from 'node:fs';
 
 const ville = genererVille();
 const monde = new MondePhysique(ville);
@@ -133,6 +135,48 @@ const cible = ville.batiments
   const accroches = evts.filter((e) => e.type === 'accroche').length;
   const murs = evts.filter((e) => e.type === 'mur').length;
   verifier('Balancement en chaîne', accroches >= 10 && murs <= 1 && hMin > 2, `${accroches} accroches, ${murs} murs, hauteur min en balancement ${hMin.toFixed(1)} m`);
+}
+
+// 7. Squelette automatique du héros 3D : repères plausibles, poids complets, et aucun
+// sommet du bas du corps rattaché aux bras.
+{
+  const glb = readFileSync(new URL('../src/personnage/heros.glb', import.meta.url));
+  const longueurJson = glb.readUInt32LE(12);
+  const gltf = JSON.parse(glb.subarray(20, 20 + longueurJson).toString());
+  const debutBin = 20 + longueurJson + 8;
+  const lire = (n: number) => {
+    const a = gltf.accessors[n];
+    const vue = gltf.bufferViews[a.bufferView];
+    const o = debutBin + (vue.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    const t = a.type === 'VEC3' ? 3 : 1;
+    const sortie = new Float32Array(a.count * t);
+    for (let i = 0; i < sortie.length; i++)
+      sortie[i] = a.componentType === 5126 ? glb.readFloatLE(o + i * 4) : a.componentType === 5125 ? glb.readUInt32LE(o + i * 4) : glb.readUInt16LE(o + i * 2);
+    return sortie;
+  };
+  const prim = gltf.meshes[0].primitives[0];
+  const pos = lire(prim.attributes.POSITION);
+  normaliser(pos);
+  const rig = riguer(pos, lire(prim.indices));
+  const r = rig.reperes;
+  const bras = new Set(['epauleG', 'coudeG', 'epauleD', 'coudeD'].map((o) => ORDRE_OS.indexOf(o as (typeof ORDRE_OS)[number])));
+  let sommesFausses = 0;
+  let basSurBras = 0;
+  for (let i = 0; i < pos.length / 3; i++) {
+    let somme = 0;
+    for (let k = 0; k < 4; k++) {
+      somme += rig.poidsOs[i * 4 + k];
+      if (pos[i * 3 + 1] < r.tailleY && bras.has(rig.indicesOs[i * 4 + k]) && rig.poidsOs[i * 4 + k] > 0.01) basSurBras++;
+    }
+    if (Math.abs(somme - 1) > 1e-3) sommesFausses++;
+  }
+  const plausible =
+    r.epauleX > 0.12 && r.epauleX < 0.3 && r.brasY > 0.7 && r.brasY < 1.0 && r.entrejambeY > 0.1 && r.entrejambeY < 0.4 && r.hancheX > 0.05 && r.hancheX < 0.2;
+  verifier(
+    'Squelette du héros 3D',
+    plausible && sommesFausses === 0 && basSurBras === 0,
+    `épaules ±${r.epauleX.toFixed(2)} m à ${(r.brasY + 0.55).toFixed(2)} m du sol, entrejambe à ${(r.entrejambeY + 0.55).toFixed(2)} m, ${basSurBras} sommet(s) du bas sur les bras`,
+  );
 }
 
 if (echecs > 0) {

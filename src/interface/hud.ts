@@ -1,6 +1,7 @@
 // Interface à l'écran : vitesse, onomatopées, réticule de perche, aide des commandes.
 
 import * as THREE from 'three';
+import { TENUES } from '../joueur/tenues';
 
 const ONOMATOPEES = {
   accroche: ['ZIP !', 'FWIP !', 'TCHAK !'],
@@ -83,7 +84,7 @@ export class Hud {
             ['C maintenu', 'plongeon'],
             ['F', 'ailes de planeur'],
             ['Z Q S D', 'se déplacer · souris : caméra'],
-            ['1 à 6', 'changer de tenue'],
+            [`1 à ${TENUES.length}`, 'changer de tenue'],
             ['H', 'masquer cette aide'],
           ];
     this.aide.innerHTML = lignes.map(([t, d]) => `<div><b>${t}</b><span>${d}</span></div>`).join('');

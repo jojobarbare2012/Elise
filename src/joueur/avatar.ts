@@ -1,30 +1,20 @@
-// Personnage provisoire : silhouette procédurale articulée, habillée d'une des trois
-// tenues proposées (voir tenues.ts), en attendant le modèle 3D définitif. Les poses
-// sont mises à jour « en deux » (12 images par seconde) comme dans les films
-// d'animation, la position reste fluide.
+// Le personnage : un squelette de 11 os animé par des poses procédurales, mises à jour
+// « en deux » (12 images par seconde) comme dans les films d'animation ; la position
+// reste fluide. Il porte soit le modèle 3D du héros (peau sur le squelette, voir
+// heros-modele.ts), soit une tenue dessinée avec des formes simples (tenues.ts).
 
 import * as THREE from 'three';
 import { PHYSIQUE, RENDU } from '../config';
 import { materiauToon } from '../rendu/materiaux';
+import { chargerHeros, herosCharge, type HerosModele } from './heros-modele';
 import type { Joueur } from './joueur';
+import { ORDRE_OS } from './rig-heros';
 import { TENUES, fabriqueMateriaux, type Articulation, type Cote, type Habilleur, type Tenue } from './tenues';
 
 type Angles = [number, number, number];
 type Pose = Record<Articulation, Angles>;
 
-const ARTICULATIONS: Articulation[] = [
-  'bassin',
-  'torse',
-  'tete',
-  'epauleG',
-  'coudeG',
-  'epauleD',
-  'coudeD',
-  'hancheG',
-  'genouG',
-  'hancheD',
-  'genouD',
-];
+const ARTICULATIONS = ORDRE_OS;
 
 function poseNeutre(): Pose {
   const p = {} as Pose;
@@ -42,7 +32,9 @@ const VENT = new THREE.Vector3(1.2, 0, 0.7);
 export class Avatar {
   readonly racine = new THREE.Group();
   private readonly corps = new THREE.Group();
-  private readonly os = {} as Record<Articulation, THREE.Group>;
+  private readonly os = {} as Record<Articulation, THREE.Bone>;
+  /** Place des os pour les tenues dessinées (le modèle 3D a les siennes). */
+  private readonly placesDefaut = {} as Record<Articulation, THREE.Vector3>;
   private readonly cotes: Cote[] = [];
   private readonly mainG = new THREE.Object3D();
   private readonly mainD = new THREE.Object3D();
@@ -56,6 +48,7 @@ export class Avatar {
   // Habillage
   private readonly materiau = fabriqueMateriaux();
   private readonly habits: THREE.Mesh[] = [];
+  private peau: THREE.SkinnedMesh | null = null;
   private indexTenue = 0;
 
   // Écharpe
@@ -74,11 +67,12 @@ export class Avatar {
 
   constructor(indexTenue = 0) {
     const groupe = (nom: Articulation, parent: THREE.Object3D, x: number, y: number, z: number) => {
-      const g = new THREE.Group();
+      const g = new THREE.Bone();
       g.name = nom;
       g.position.set(x, y, z);
       parent.add(g);
       this.os[nom] = g;
+      this.placesDefaut[nom] = g.position.clone();
       return g;
     };
 
@@ -125,7 +119,14 @@ export class Avatar {
     return this.indexTenue;
   }
 
-  /** Change de costume : reconstruit le corps de base et les accessoires. */
+  /** Vrai tant que le modèle 3D de la tenue portée se charge (la tenue de repli est affichée). */
+  get enChargement(): boolean {
+    const m = this.tenue.modele;
+    return !!m && !herosCharge(m.cle) && !this.echecModele;
+  }
+  private echecModele = false;
+
+  /** Change de costume : reconstruit le corps (modèle 3D ou formes simples). */
   habiller(index: number) {
     this.indexTenue = ((index % TENUES.length) + TENUES.length) % TENUES.length;
     const tenue = TENUES[this.indexTenue];
@@ -134,7 +135,81 @@ export class Avatar {
       h.geometry.dispose();
     }
     this.habits.length = 0;
+    if (this.peau) {
+      // La géométrie et le matériau du modèle sont partagés : on ne les libère pas.
+      this.peau.removeFromParent();
+      this.peau.skeleton.dispose();
+      this.peau = null;
+    }
 
+    const modele = tenue.modele ? herosCharge(tenue.modele.cle) : undefined;
+    if (tenue.modele && !modele) {
+      chargerHeros(tenue.modele).then(
+        () => {
+          if (this.tenue === tenue) this.habiller(this.indexTenue);
+        },
+        (erreur) => {
+          this.echecModele = true;
+          console.warn(`Modèle du héros illisible (${tenue.modele?.cle}) : tenue de repli.`, erreur);
+        },
+      );
+    }
+    this.placerOs(modele);
+    if (modele) this.poserPeau(modele);
+    else this.construireCorps(tenue);
+
+    // Écharpe (seulement pour les tenues qui en ont une).
+    for (const s of this.segmentsEcharpe) {
+      s.removeFromParent();
+      s.geometry.dispose();
+    }
+    this.segmentsEcharpe.length = 0;
+    if (tenue.echarpe !== undefined) {
+      const m = this.materiau(tenue.echarpe, new THREE.Color(tenue.echarpe).multiplyScalar(0.25).getHex());
+      for (let i = 0; i < SEGMENTS_ECHARPE; i++) {
+        const largeur = 0.12 - i * 0.01;
+        const s = new THREE.Mesh(new THREE.BoxGeometry(largeur, 0.018, LONGUEUR_SEGMENT * 1.15), m);
+        s.castShadow = true;
+        this.echarpe.add(s);
+        this.segmentsEcharpe.push(s);
+      }
+    }
+    this.echarpePrete = false;
+
+    this.materiauAiles.color.setHex(tenue.membrane);
+    this.materiauAiles.emissive.setHex(new THREE.Color(tenue.membrane).multiplyScalar(0.2).getHex());
+  }
+
+  /** Les os aux proportions du modèle 3D, ou à celles des tenues dessinées. */
+  private placerOs(modele: HerosModele | undefined) {
+    for (const a of ARTICULATIONS) this.os[a].position.copy(modele ? modele.rig.positions[a] : this.placesDefaut[a]);
+    for (const main of [this.mainG, this.mainD]) {
+      if (modele) main.position.copy(modele.rig.main);
+      else main.position.set(0, -0.32, 0);
+    }
+  }
+
+  /** Habille le squelette du modèle 3D : liaison dans sa T-pose, puis retour à la pose courante. */
+  private poserPeau(modele: HerosModele) {
+    const peau = new THREE.SkinnedMesh(modele.geometrie, modele.materiau);
+    peau.castShadow = true;
+    peau.frustumCulled = false;
+    this.corps.add(peau);
+    for (const a of ARTICULATIONS) this.os[a].rotation.set(0, 0, 0);
+    this.os.epauleG.rotation.z = modele.rig.liaisonEpaule.G;
+    this.os.epauleD.rotation.z = modele.rig.liaisonEpaule.D;
+    this.racine.updateMatrixWorld(true);
+    peau.bind(new THREE.Skeleton(ARTICULATIONS.map((a) => this.os[a])));
+    for (const a of ARTICULATIONS) {
+      const p = this.pose[a];
+      this.os[a].rotation.set(p[0], p[1], p[2]);
+    }
+    this.racine.updateMatrixWorld(true);
+    this.peau = peau;
+  }
+
+  /** Corps de base (la « sous-combinaison ») et accessoires d'une tenue dessinée. */
+  private construireCorps(tenue: Tenue) {
     const habilleur: Habilleur = {
       os: this.os,
       cotes: this.cotes,
@@ -168,27 +243,6 @@ export class Avatar {
       poser(new THREE.BoxGeometry(0.11, 0.08, 0.25), mat(c.pieds), genou, [0, -0.43, 0.06]);
     }
     tenue.decorer(habilleur);
-
-    // Écharpe (seulement pour les tenues qui en ont une).
-    for (const s of this.segmentsEcharpe) {
-      s.removeFromParent();
-      s.geometry.dispose();
-    }
-    this.segmentsEcharpe.length = 0;
-    if (tenue.echarpe !== undefined) {
-      const m = mat(tenue.echarpe, new THREE.Color(tenue.echarpe).multiplyScalar(0.25).getHex());
-      for (let i = 0; i < SEGMENTS_ECHARPE; i++) {
-        const largeur = 0.12 - i * 0.01;
-        const s = new THREE.Mesh(new THREE.BoxGeometry(largeur, 0.018, LONGUEUR_SEGMENT * 1.15), m);
-        s.castShadow = true;
-        this.echarpe.add(s);
-        this.segmentsEcharpe.push(s);
-      }
-    }
-    this.echarpePrete = false;
-
-    this.materiauAiles.color.setHex(tenue.membrane);
-    this.materiauAiles.emissive.setHex(new THREE.Color(tenue.membrane).multiplyScalar(0.2).getHex());
   }
 
   /** Position monde de la main qui tire le fil (1 = droite, -1 = gauche). */

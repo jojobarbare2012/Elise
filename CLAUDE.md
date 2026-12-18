@@ -23,12 +23,14 @@ Projet de Jonathan, séparé d'Élise : branche orpheline `claude/jeu-toile`.
 - `src/monde/maillages-ville.ts` : maillages fusionnés par quartier.
 - `src/joueur/joueur.ts` : machine à états et physique (sol, air, balancement, mur, zip, perche, planeur).
 - `src/joueur/ancrages.ts` : choix des points d'accroche et des perches.
-- `src/joueur/avatar.ts` : personnage **provisoire** (à remplacer par le modèle choisi),
-  avec écharpe simulée (Verlet) et ailes de planeur.
-- `src/joueur/tenues.ts` : les costumes. Choix retenu : la combinaison Néon avec un sweat à
-  capuche relevée (couleur du sweat à confirmer : gris chiné, moutarde ou violet). Les trois
-  propositions de départ (Néon, Coursier, Phare) restent jouables.
-  Le héros sera généré par IA (image de face, puis TRELLIS en local ou Tripo), rigué avec Mixamo.
+- `src/joueur/avatar.ts` : squelette de 11 os animé par poses procédurales (12 i/s), qui
+  porte le modèle 3D ou une tenue en formes simples ; écharpe simulée (Verlet), ailes de planeur.
+- `src/joueur/heros-modele.ts` + `rig-heros.ts` : le héros définitif, `src/personnage/heros.glb`
+  (généré par TRELLIS : combinaison Néon sous un sweat violet à capuche relevée). Squelette et
+  poids de peau calculés au chargement à partir de la T-pose ; Mixamo reste une option.
+- `src/joueur/tenues.ts` : les costumes. Le premier (`heros`) est le modèle 3D ; les tenues
+  dessinées (Néon à capuche en trois couleurs, Néon, Coursier, Phare) restent jouables et
+  servent de repli pendant le chargement.
 - `src/interface/vitrine.ts` : mode `?vitrine`, les tenues côte à côte pour les captures.
 - `src/rendu/` : matériaux cel-shading, ciel, post-traitement BD, panneaux publicitaires.
 - `src/camera/`, `src/interface/`, `src/noyau/` : caméra, HUD, entrées.

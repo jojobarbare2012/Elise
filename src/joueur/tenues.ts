@@ -1,6 +1,7 @@
-// Trois propositions de costume pour le héros, à comparer en jeu avant de faire
-// générer le modèle 3D définitif. Chaque tenue définit les couleurs du corps de base,
-// puis ajoute ses accessoires (silhouette) sur le squelette de l'avatar provisoire.
+// Les costumes du héros. Le premier est le modèle 3D définitif (généré par IA, voir
+// heros-modele.ts) ; les autres sont les propositions de départ, dessinées avec des
+// formes simples : chaque tenue définit les couleurs du corps de base, puis ajoute ses
+// accessoires (silhouette) sur le squelette de l'avatar.
 // Créations originales : aucun motif ni emblème repris d'un héros existant.
 
 import * as THREE from 'three';
@@ -22,14 +23,14 @@ export type Articulation =
 /** Un côté du corps : 1 = gauche (+x local), -1 = droite. */
 export interface Cote {
   cote: number;
-  epaule: THREE.Group;
-  coude: THREE.Group;
-  hanche: THREE.Group;
-  genou: THREE.Group;
+  epaule: THREE.Bone;
+  coude: THREE.Bone;
+  hanche: THREE.Bone;
+  genou: THREE.Bone;
 }
 
 export interface Habilleur {
-  os: Record<Articulation, THREE.Group>;
+  os: Record<Articulation, THREE.Bone>;
   cotes: Cote[];
   /** Matériau en aplats ; `lumineux` = émissif (visières, coutures) ; `deuxFaces` pour les tissus ouverts. */
   mat(couleur: number, lumineux?: number, deuxFaces?: boolean): THREE.Material;
@@ -56,6 +57,13 @@ export interface CouleursCorps {
   tete: number;
 }
 
+/** Un modèle 3D (GLB) : une clé pour le cache, et ses octets, chargés à la demande. */
+export interface ModeleHeros {
+  cle: string;
+  /** Le fichier GLB en adresse data: (base64). */
+  donnees(): Promise<string>;
+}
+
 export interface Tenue {
   id: string;
   nom: string;
@@ -65,6 +73,11 @@ export interface Tenue {
   membrane: number;
   /** Écharpe qui flotte derrière le héros (couleur), ou rien. */
   echarpe?: number;
+  /**
+   * Modèle 3D qui remplace le corps de base et les accessoires ; ceux-ci servent de
+   * repli pendant le chargement ou s'il échoue.
+   */
+  modele?: ModeleHeros;
   decorer(h: Habilleur): void;
 }
 
@@ -293,7 +306,17 @@ function neonCapuche(id: string, nomCouleur: string, couleur: number, fonce: num
   };
 }
 
+/** Le héros définitif : modèle généré par IA (TRELLIS), animé par le squelette automatique. */
+const HEROS: Tenue = {
+  ...neonCapuche('heros', 'violet', 0x6c4bd6, 0x4b33a3),
+  id: 'heros',
+  nom: 'Le héros',
+  devise: 'Modèle 3D généré par IA',
+  modele: { cle: 'heros', donnees: () => import('../personnage/heros').then((m) => m.default) },
+};
+
 export const TENUES: Tenue[] = [
+  HEROS,
   neonCapuche('neon-gris', 'gris chiné', 0x8d93a6, 0x676c80),
   neonCapuche('neon-moutarde', 'moutarde', 0xf2b134, 0xc98a1e),
   neonCapuche('neon-violet', 'violet', 0x6c4bd6, 0x4b33a3),
