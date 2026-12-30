@@ -82,8 +82,10 @@ terminal, le niveau s'applique commande par commande.
   demande ; **mode léger automatique** quand Jonathan lance un jeu ou Blender.
 - **Interface** : une seule application visuelle ; l'**atelier** en est une
   partie, pilotée par Élise. Icône discrète au quotidien, HUD complet à la
-  demande. Direction artistique « HUD holographique », **logo d'Élise animé selon
-  son état** (pas d'anneau façon réacteur), aucun emoji.
+  demande. Direction artistique **comics imprimé** (D140, remplace le HUD
+  holographique ; techniques du style seulement, aucun personnage ni univers
+  existant), **logo d'Élise animé selon son état** (pas d'anneau façon
+  réacteur), aucun emoji.
 
 ## Phase en cours
 
@@ -164,6 +166,15 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   autre chose que la voix. Hypothèses et leviers restants : section 6 de la
   fiche. Pas faits : essai du budget en vrai, `docs/phase1/validation.md`.
 
+- **Interface** : commencée le 2026-12-30, avant les phases 2 et 3, au choix de
+  Jonathan (D142). Étapes : 1. logo animé (maquette, **validée**) ; 2. habillage
+  de la fenêtre et logo sur les vrais états (**écrit, à essayer sur le PC**),
+  puis logo sur les vrais volumes de voix (**à faire**, volumes simulés pour
+  l'instant) ; 3. icône discrète sur médaillon noir ; 4. contenu du HUD, à
+  définir ensemble (onglet Tâches vide). Réglages choisis : lumière qui circule
+  sur des traits fixes, bleu glacier, branches redressées, épaisseur 8, vitesse
+  0,9, dosage moyen, animation fluide, logo sans fond dans la fenêtre.
+
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
 - Tester la phase 1 **au casque** d'abord (suppression d'écho ajoutée le
@@ -232,6 +243,13 @@ Repères techniques utiles :
   conversion, 10 ms de retard ; retenue `RETARD_REFERENCE_ECHO_MS` gardée en
   réserve en permanence). Filet : `GestionnaireTTS.phrases_recentes()`
   et `est_echo()` dans `core/dialogue.py`, appliqué après les commandes.
+- **Interface** (`interfaces/static/`) : `base.css` (couleurs, polices, case du
+  logo, partagé avec `loading.html`), `style.css`, `app.js`, `logo.js` (classe
+  `Scene` : trame dessinée sur un canvas, logo en SVG, couleur par état ; aucun
+  calcul quand la fenêtre est cachée, 30 images par seconde au plus sans le
+  focus). Polices Barlow dans `polices/` (licence OFL) : rien ne vient
+  d'Internet. L'état montré vient de `core.etat.etat_visible()` : l'état interne
+  repasse à IDLE à la fin du texte, pas à la fin de la voix.
 - **Rapidité 1.6** : chronométrage dans `Dialogue._noter_premier_son()`
   (départ `EcoutePermanente.fin_parole`, arrivée `GestionnaireTTS.sur_premier_son`) ;
   `Elise.preparer_memoire()` appelé par `Dialogue.sur_texte_partiel()` (phrase

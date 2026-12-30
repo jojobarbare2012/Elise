@@ -5,25 +5,33 @@
     <meta charset="UTF-8">
     <title>Élise</title>
 
-    <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/highlight-theme.css?v=1">
+    <link rel="stylesheet" href="/static/base.css?v=1">
+    <link rel="stylesheet" href="/static/style.css?v=2">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 </head>
 
 <body>
-<div id="app-shell">
+<div id="app-shell" data-vue="chat-view">
 
     <!-- =========================
-         MENU LATÉRAL
+         CASE DU LOGO (dessinée par logo.js)
          ========================= -->
 
-    <aside id="sidebar" class="sidebar">
+    <div id="gouttiere"></div>
 
-        <div class="sidebar-header">
-            <span class="sidebar-title">ÉLISE</span>
-        </div>
+    <div id="scene" class="scene">
+        <div id="etat" class="cartouche" role="status">Je suis là</div>
+    </div>
 
-        <nav class="sidebar-nav">
+
+    <!-- =========================
+         CONTENU PRINCIPAL
+         ========================= -->
+
+    <main class="main-content">
+
+        <nav class="nav" aria-label="Vues">
 
             <button
                 class="nav-item active"
@@ -45,64 +53,10 @@
             >
                 Tâches
             </button>
-<div class="sidebar-separator"></div>
 
-<div class="services-panel">
-    <div class="services-title">
-        Services
-    </div>
-
-</div>
-
-<div class="service-row">
-    <div class="service-info">
-        <span id="budget-dot" class="service-dot"></span>
-        <span id="budget">Budget : ...</span>
-    </div>
-</div>
-
+            <span id="budget" title="Dépense estimée du mois"></span>
 
         </nav>
-
-    </aside>
-
-    <div
-        id="sidebar-overlay"
-        class="sidebar-overlay"
-    ></div>
-
-
-    <!-- =========================
-         CONTENU PRINCIPAL
-         ========================= -->
-
-    <main class="main-content">
-
-        <!-- HEADER -->
-
-        <header class="topbar">
-
-            <button
-                id="burger-button"
-                class="burger-button"
-                aria-label="Ouvrir le menu"
-            >
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
-
-            <div class="app-identity">
-                <h1>ÉLISE</h1>
-                <p>Assistante locale</p>
-            </div>
-
-            <div id="status">
-                <span class="status-dot"></span>
-                <span id="etat">En ligne</span>
-            </div>
-
-        </header>
 
 
         <!-- =========================
@@ -122,6 +76,8 @@
                     id="message"
                     type="text"
                     placeholder="Écrire à Élise..."
+                    aria-label="Message à Élise"
+                    autocomplete="off"
                 >
 
                 <button id="envoyer">
@@ -129,6 +85,8 @@
                 </button>
 
             </div>
+
+            <div class="commandes">
 
             <button id="vocal">
                 Mettre l'écoute en pause
@@ -142,6 +100,8 @@
                 Mode muet
             </button>
 
+            </div>
+
         </section>
 
 
@@ -154,18 +114,13 @@
             class="app-view"
         >
 
-            <div class="calendar-page">
-
                 <div class="calendar-toolbar">
 
-                    <div>
-                        <h2>Calendrier</h2>
-                        <p id="calendar-month-label"></p>
-                    </div>
+                    <h2 id="calendar-month-label"></h2>
 
                     <div class="calendar-actions">
 
-                        <button id="calendar-prev">
+                        <button id="calendar-prev" aria-label="Mois précédent">
                             ‹
                         </button>
 
@@ -173,15 +128,8 @@
                             Aujourd'hui
                         </button>
 
-                        <button id="calendar-next">
+                        <button id="calendar-next" aria-label="Mois suivant">
                             ›
-                        </button>
-
-                        <button
-                            id="calendar-add"
-                            class="calendar-add"
-                        >
-                            +
                         </button>
 
                     </div>
@@ -207,8 +155,6 @@
                     ></div>
 
                 </div>
-
-            </div>
 
             <!-- Popup des événements d'un jour (appui long sur une case) -->
             <div
@@ -272,7 +218,7 @@
 
 <script
     type="module"
-    src="/static/app.js?v=6"
+    src="/static/app.js?v=7"
     defer
 ></script>
 

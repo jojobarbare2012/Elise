@@ -22,13 +22,13 @@ Les exigences sur sa rapidité, sa fluidité, sa robustesse et sa tonalité sont
 
 ## 3 bis. Direction artistique
 
-- **Ambiance :** les couleurs et la lumière de l'interface de référence (style HUD holographique), communes à **tous les appareils**. *(D51)*
-- **Élément central :** le **logo d'Élise retravaillé** (deux hexagones imbriqués encadrés de traits courbes), avec une **petite animation cyclique**. Pas d'anneau façon réacteur. *(D113, D115, qui remplace l'anneau de D51)*
-- **L'animation reflète l'état d'Élise** : respiration lente au repos, réaction à ma voix quand elle écoute, pulsation plus rapide quand elle réfléchit, synchronisation avec sa voix quand elle parle, atténuation en mode muet. Un coup d'œil sur l'icône suffit à savoir où elle en est. *(D126)*
+- **Ambiance :** style **comics imprimé** : aplats vifs, trames de points, encre épaisse, couleurs décalées, cases en biais, réponses en bulles. Dosage moyen, animation fluide. Commune à **tous les appareils**. *(D140, qui remplace le HUD holographique de D51)*
+- **Élément central :** le **logo d'Élise** : un hexagone encadré de deux paires de chevrons droits aux branches verticales, en bleu glacier, avec une lumière qui circule sur les traits. **Sans fond** dans la fenêtre, sur un **médaillon noir** à pans coupés pour l'icône. Pas d'anneau façon réacteur. *(D113, D115, D141)*
+- **L'animation reflète l'état d'Élise** : respiration lente au repos, réaction à ma voix quand elle écoute, pulsation plus rapide quand elle réfléchit, synchronisation avec sa voix quand elle parle, atténuation en mode muet. Chaque état a sa **couleur** : indigo au repos, bleu à l'écoute, magenta en réflexion, jaune en parole, gris en muet. Un coup d'œil sur l'icône suffit à savoir où elle en est. *(D126)*
 - **Application unique :** Élise a une seule application visuelle, l'endroit où elle m'affiche des choses. **L'atelier en est une partie**, pilotée par Élise comme un de ses modules ; son **architecture modulaire** sert de base. *(D112, D114)*
 - **Atelier, idée retenue : schémas à trous** pour réviser (étiquettes d'un schéma à compléter), à concevoir lors de l'intégration de l'atelier. *(D138)*
 - **Atelier, exigence : questions de calcul nutritionnel**, en plus des schémas à trous, pour réviser les valeurs moyennes des aliments (micronutriments notamment) et les RNP des nutriments. Sur le modèle de mes contrôles : quantité de sel apportée par un plat, pourcentage des besoins couverts (fibres, vitamine C) pour un âge donné, composition nutritionnelle moyenne d'un groupe d'aliments avec les unités. *(D139)*
-- La densité des panneaux de l'interface de référence n'est pas retenue, conformément à D40. *(validé, D127)*
+- **Peu de panneaux** : la densité de l'ancienne interface de référence n'est pas retenue, conformément à D40. *(validé, D127)*
 
 ## 4. Continuité entre appareils
 

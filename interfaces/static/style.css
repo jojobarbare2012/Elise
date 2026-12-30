@@ -1,18 +1,4 @@
-/* ÉLISE — Interface principale */
-
-/* =========================
-   Variables / base
-   ========================= */
-
-:root {
-    --bg: #0d0d0d;
-    --panel: #151515;
-    --panel-soft: #1c1c1c;
-    --border: #2a2a2a;
-    --text: #f2f2f2;
-    --muted: #8d8d8d;
-    --accent: #ffffff;
-}
+/* ÉLISE — Interface principale (couleurs, polices et case du logo : base.css) */
 
 html,
 body {
@@ -21,211 +7,94 @@ body {
     overflow: hidden;
 }
 
-body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background: #111;
-    color: #f5f5f5;
-}
-
-/* Ancien conteneur principal — conservé pour compatibilité */
-main {
-    max-width: 900px;
-    height: 100vh;
-    min-height: 0;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-}
-
 /* =========================
-   Ancien header — compatibilité
-   ========================= */
-
-#header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 24px 20px 12px;
-}
-
-#header h1 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: 4px;
-}
-
-#header p {
-    margin: 4px 0 0;
-    font-size: 12px;
-    color: #777;
-}
-
-#status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #888;
-}
-
-/* =========================
-   Shell / layout
+   Fenêtre : la case du logo à gauche, le contenu à droite
    ========================= */
 
 #app-shell {
+    --part-scene: 44%;
+    --biais: 52px;
+
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--part-scene) minmax(0, 1fr);
     width: 100%;
     height: 100vh;
-    background: var(--bg);
-    color: var(--text);
     overflow: hidden;
 }
 
-.main-content {
-    width: 100%;
-    height: 100%;
+/* Le calendrier a besoin de place. */
+#app-shell[data-vue="calendar-view"] {
+    --part-scene: 30%;
 }
 
-main.main-content {
-    max-width: none;
-    width: 100%;
-    height: 100vh;
-    min-height: 0;
-    margin: 0;
+/* Filet blanc en biais entre les deux, comme entre deux cases de BD. */
+#gouttiere {
+    position: absolute;
+    inset: 0 calc(100% - var(--part-scene)) 0 0;
+    background: var(--papier);
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--biais)) 100%, 0 100%);
+}
+
+#scene {
+    clip-path: polygon(0 0, calc(100% - 9px) 0, calc(100% - 9px - var(--biais)) 100%, 0 100%);
+}
+
+#etat {
+    position: absolute;
+    left: 18px;
+    bottom: 18px;
+}
+
+.main-content {
     display: flex;
     flex-direction: column;
-}
-
-.topbar {
-    flex: 0 0 78px;
-    box-sizing: border-box;
-    height: 78px;
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    padding: 0 24px;
-    border-bottom: 1px solid var(--border);
-}
-
-.topbar h1 {
-    margin: 0;
-    font-size: 22px;
-    letter-spacing: 6px;
-}
-
-.topbar p {
-    margin: 4px 0 0;
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.status {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #62df92;
+    gap: 12px;
+    min-height: 0;
+    padding: 14px 18px 14px 0;
 }
 
 /* =========================
-   Navigation / sidebar
+   Navigation
    ========================= */
 
-.burger-button {
-    width: 40px;
-    height: 40px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    cursor: pointer;
+.nav {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 5px;
-}
-
-.burger-button span {
-    width: 22px;
-    height: 2px;
-    background: var(--text);
-    border-radius: 999px;
-}
-
-.sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 30;
-    width: 250px;
-    height: 100vh;
-    background: #121212;
-    border-right: 1px solid var(--border);
-    transform: translateX(-100%);
-    transition: transform 0.22s ease;
-}
-
-.sidebar.open {
-    transform: translateX(0);
-}
-
-.sidebar-header {
-    height: 78px;
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    padding: 0 24px;
-    border-bottom: 1px solid var(--border);
-}
-
-.sidebar-title {
-    font-weight: 700;
-    letter-spacing: 4px;
-}
-
-.sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 18px 12px;
+    gap: 4px 18px;
+    padding-left: 14px;
 }
 
 .nav-item {
-    width: 100%;
-    padding: 12px 14px;
-    border: 0;
-    border-radius: 10px;
-    text-align: left;
-    color: var(--muted);
-    background: transparent;
-    cursor: pointer;
+    min-height: 44px;
+    padding: 2px 4px;
+    border-bottom: 4px solid transparent;
+    font: var(--titre);
+    color: #aaa4b8;
 }
 
-.nav-item:hover,
+.nav-item:hover {
+    color: var(--papier);
+}
+
 .nav-item.active {
-    background: var(--panel-soft);
-    color: var(--text);
+    border-bottom-color: var(--glace);
+    color: var(--papier);
+    text-shadow: var(--decalage) 0 0 var(--rose);
 }
 
-.sidebar-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    background: rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
+#budget {
+    margin-left: auto;
+    font-size: 15px;
+    color: var(--discret);
 }
 
-.sidebar-overlay.visible {
-    opacity: 1;
-    pointer-events: auto;
+/* Plafond atteint ou modèle de secours. */
+#budget.alerte {
+    padding: 2px 8px;
+    background: var(--rose);
+    color: #fff;
 }
 
 /* =========================
@@ -239,17 +108,9 @@ main.main-content {
 }
 
 .app-view.active {
-    display: block;
-}
-
-#chat-view.active {
     display: flex;
     flex-direction: column;
-}
-
-#calendar-view.active,
-#tasks-view.active {
-    display: block;
+    gap: 12px;
 }
 
 /* =========================
@@ -259,94 +120,130 @@ main.main-content {
 #conversation {
     flex: 1;
     min-height: 0;
-    padding: 32px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 10px 14px 16px 8px;
+    overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-width: none;
-}
-
-#conversation::-webkit-scrollbar {
-    display: none;
+    scrollbar-color: var(--trait) transparent;
 }
 
 .message {
-    max-width: 70%;
-    margin-bottom: 14px;
-    padding: 12px 16px;
-    line-height: 1.5;
-    border-radius: 16px;
-    overflow-wrap: break-word;
+    position: relative;
+    flex: none;
+    max-width: 86%;
+    padding: 10px 15px 11px;
+    border: 3px solid var(--encre);
+    color: var(--encre);
+    overflow-wrap: anywhere;
+}
+
+/* Peu de messages : ils restent en bas, près de la saisie. */
+.message:first-child {
+    margin-top: auto;
 }
 
 .message.user {
-    margin-left: auto;
-    background: #262626;
-    border-bottom-right-radius: 5px;
+    align-self: flex-end;
+    background: var(--glace);
+    font-weight: 600;
+    white-space: pre-wrap;
+    box-shadow: calc(var(--decalage) * -1) var(--decalage) 0 var(--rose);
+    transform: rotate(var(--pose));
 }
 
 /* Texte provisoire pendant que Jonathan parle */
 .message.user.partiel {
-    opacity: 0.6;
-    font-style: italic;
+    border: 3px dashed var(--glace);
+    background: none;
+    color: var(--papier);
+    box-shadow: none;
 }
 
 .message.elise {
-    max-width: 78%;
-    margin-right: auto;
-    padding-left: 0;
-    font-size: 15px;
-    line-height: 1.55;
-    background: transparent;
-    color: #e8e8e8;
-    white-space: normal;
+    align-self: flex-start;
+    margin-left: 14px;
+    background: var(--papier);
+    box-shadow: var(--decalage) var(--decalage) 0 var(--glace);
+    transform: rotate(calc(var(--pose) * -1));
 }
 
-.message.elise > * + * {
-    margin-top: 0.65rem;
+/* Réponse pas encore commencée. */
+.message.elise:empty {
+    display: none;
 }
 
-.message.elise p {
-    margin: 0 0 0.75rem;
+.message.elise::before {
+    content: "";
+    position: absolute;
+    left: -17px;
+    bottom: 12px;
+    width: 18px;
+    height: 20px;
+    background: var(--papier);
+    clip-path: polygon(100% 0, 0 100%, 100% 62%);
 }
 
-.message.elise p:last-child {
+/* Jonathan l'a interrompue en parlant. */
+.message.elise.coupee::after {
+    content: "coupée";
+    position: absolute;
+    right: -10px;
+    bottom: -13px;
+    padding: 3px 8px 4px;
+    border: 2px solid var(--encre);
+    background: var(--rose);
+    color: #fff;
+    font: italic 800 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif;
+    transform: rotate(-4deg);
+}
+
+.message.elise > * {
+    margin: 0 0 0.65rem;
+}
+
+.message.elise > *:last-child {
     margin-bottom: 0;
 }
 
 .message.elise ul,
 .message.elise ol {
-    margin: 0.6rem 0 0.8rem 1.4rem;
-    padding: 0;
+    padding-left: 1.4rem;
 }
 
 .message.elise li {
-    margin: 0.35rem 0;
+    margin: 0.3rem 0;
 }
 
 .message.elise h1,
 .message.elise h2,
 .message.elise h3 {
-    margin: 1rem 0 0.5rem;
-    line-height: 1.25;
+    font: var(--titre);
+    font-size: 22px;
 }
 
-.message.elise h1 {
-    font-size: 1.35rem;
+.message.elise a {
+    color: #0a4f97;
 }
 
-.message.elise h2 {
-    font-size: 1.2rem;
+.message.elise table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
 }
 
-.message.elise h3 {
-    font-size: 1.05rem;
+.message.elise th,
+.message.elise td {
+    padding: 5px 9px;
+    border: 2px solid var(--encre);
+    text-align: left;
+    overflow-wrap: normal;
 }
 
-.message.elise strong {
-    font-weight: 700;
-}
-
-.message.elise em {
-    font-style: italic;
+.message.elise blockquote {
+    padding-left: 12px;
+    border-left: 4px solid var(--glace);
 }
 
 /* =========================
@@ -355,30 +252,27 @@ main.main-content {
 
 .message.elise code {
     font-family: Consolas, "Courier New", monospace;
-    font-size: 0.95em;
+    font-size: 0.93em;
 }
 
 .message.elise p code,
-.message.elise li code {
-    padding: 0.2rem 0.4rem;
-    border: 1px solid #2d2d2d;
-    border-radius: 5px;
-    background: #1b1b1b;
+.message.elise li code,
+.message.elise td code {
+    padding: 1px 5px;
+    background: #e3dccb;
 }
 
 .message.elise pre {
-    margin: 1rem 0;
-    padding: 1rem 1.1rem;
+    padding: 0 0 12px;
     overflow-x: auto;
-    border: 1px solid #303030;
-    border-radius: 10px;
-    background: #181818;
-    line-height: 1.55;
+    background: var(--encre);
+    color: var(--papier);
 }
 
 .message.elise pre code {
     display: block;
-    padding: 0;
+    width: max-content;
+    padding: 0 14px;
     background: none;
     font-size: 13px;
     line-height: 1.55;
@@ -386,117 +280,125 @@ main.main-content {
 }
 
 .code-header {
+    position: sticky;
+    left: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin: -1rem -1.1rem 0.9rem;
-    padding: 0.6rem 0.9rem;
-    border-bottom: 1px solid #2d2d2d;
-    background: #202020;
+    margin-bottom: 10px;
+    padding: 4px 6px 4px 14px;
+    background: #2f2940;
 }
 
 .code-language {
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 12px;
-    color: #9a9a9a;
-    text-transform: lowercase;
+    font-size: 14px;
+    color: var(--discret);
 }
 
 .code-copy {
-    padding: 4px 8px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: #aaa;
-    font-size: 12px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    min-height: 32px;
+    padding: 2px 10px;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .code-copy:hover {
-    background: #303030;
-    color: #fff;
+    background: var(--papier);
+    color: var(--encre);
 }
 
 /* =========================
-   Saisie
+   Saisie et commandes de la voix
    ========================= */
 
 #zone-saisie {
-    position: static;
-    bottom: 0;
-    flex: 0 0 auto;
     display: flex;
     gap: 8px;
-    padding: 18px 20px;
-    background: linear-gradient(transparent, #111 35%);
+    padding-left: 4px;
 }
 
 #message {
     flex: 1;
-    padding: 14px 16px;
-    border: 1px solid #333;
-    border-radius: 14px;
-    background: #1b1b1b;
-    color: #f5f5f5;
-    outline: none;
-    transition: border-color 0.2s, background 0.2s;
+    min-height: 48px;
+    padding: 8px 14px;
+    border: 3px solid var(--trait);
+    border-radius: 0;
+    background: var(--encre-douce);
+    color: var(--papier);
+    font: inherit;
 }
 
 #message:focus {
-    border-color: #555;
-    background: #1f1f1f;
+    border-color: var(--glace);
+    outline: none;
+}
+
+#message::placeholder {
+    color: #aaa4b8;
+    opacity: 1;
 }
 
 #envoyer {
-    padding: 0 20px;
-    border: 0;
-    border-radius: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform 0.1s, opacity 0.2s;
+    min-height: 48px;
+    padding: 4px 18px 6px;
+    background: var(--glace);
+    color: var(--encre);
+    font: var(--titre);
+    font-size: 22px;
 }
 
 #envoyer:hover {
-    opacity: 0.9;
+    background: var(--papier);
 }
 
-#envoyer:active {
-    transform: scale(0.97);
+.commandes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
-#vocal,
-#couper,
-#muet {
-    flex: 0 0 auto;
+.commandes button,
+.calendar-actions button {
+    min-height: 44px;
+    padding: 4px 14px;
+    border: 3px solid var(--trait);
+    font-weight: 600;
+}
+
+.commandes button:hover,
+.calendar-actions button:hover {
+    border-color: var(--papier);
+}
+
+/* Micro coupé ou mode muet : le bouton reste marqué. */
+.commandes button.actif {
+    border-color: var(--papier);
+    background: var(--papier);
+    color: var(--encre);
 }
 
 /* =========================
    Calendrier
    ========================= */
 
-.calendar-page {
-    box-sizing: border-box;
-    height: 100%;
-    padding: 24px;
-    overflow-y: auto;
-}
-
 .calendar-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 20px;
+    gap: 8px;
+    padding-left: 14px;
 }
 
 .calendar-toolbar h2 {
     margin: 0;
-    font-size: 26px;
+    font: var(--titre);
+    font-size: 34px;
+    text-shadow: var(--decalage) 0 0 var(--rose);
 }
 
-.calendar-toolbar p {
-    margin: 6px 0 0;
-    color: var(--muted);
+.calendar-toolbar h2::first-letter {
+    text-transform: uppercase;
 }
 
 .calendar-actions {
@@ -504,31 +406,13 @@ main.main-content {
     gap: 8px;
 }
 
-.calendar-actions button {
-    min-width: 38px;
-    height: 38px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--panel);
-    color: var(--text);
-    cursor: pointer;
-}
-
-.calendar-actions button:hover {
-    background: var(--panel-soft);
-}
-
-.calendar-actions .calendar-add {
-    font-size: 22px;
-    font-weight: 300;
-}
-
 .calendar-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    overflow: hidden;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    scrollbar-color: var(--trait) transparent;
 }
 
 .calendar-weekdays,
@@ -537,62 +421,59 @@ main.main-content {
     /* minmax(0, …) : une colonne ne s'élargit pas pour un titre long,
        sinon la grille se décale par rapport aux en-têtes. */
     grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-.calendar-weekdays {
-    background: #111;
-    border-bottom: 1px solid var(--border);
+    gap: 4px;
+    min-width: 595px;
 }
 
 .calendar-weekdays div {
-    padding: 12px;
-    text-align: center;
-    font-size: 12px;
-    color: var(--muted);
+    padding: 0 5px 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--discret);
+}
+
+.calendar-grid {
+    flex: 1;
+    grid-auto-rows: minmax(84px, 1fr);
 }
 
 .calendar-day {
-    min-width: 0;
     /* Appui long : pas de sélection de texte ni de menu natif. */
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    min-height: 110px;
-    padding: 10px;
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
+    padding: 3px 5px 6px;
+    overflow: hidden;
+    background: var(--encre-douce);
 }
 
-.calendar-day:nth-child(7n) {
-    border-right: 0;
-}
-
-.calendar-day.other-month {
-    opacity: 0.35;
+.calendar-day.other-month:not(.today) {
+    opacity: 0.45;
 }
 
 .calendar-day.today {
-    background: #202020;
+    background: var(--papier);
+    color: var(--encre);
+    box-shadow: inset 0 -5px var(--rose);
 }
 
 .calendar-day-number {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
 }
 
 .calendar-events {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    margin-top: 9px;
+    gap: 3px;
+    margin-top: 2px;
 }
 
 .calendar-event {
-    padding: 6px 7px;
-    border-radius: 7px;
-    background: #292929;
-    font-size: 11px;
+    padding: 1px 5px;
+    background: var(--glace);
+    color: var(--encre);
+    font-size: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -601,13 +482,16 @@ main.main-content {
 .calendar-event-heure {
     margin-right: 5px;
     font-weight: 600;
-    color: var(--muted);
 }
 
 .calendar-event-plus {
-    padding: 0 7px;
-    font-size: 11px;
-    color: var(--muted);
+    padding: 0 5px;
+    font-size: 13px;
+    color: var(--discret);
+}
+
+.calendar-day.today .calendar-event-plus {
+    color: inherit;
 }
 
 /* Popup des événements d'un jour */
@@ -620,7 +504,7 @@ main.main-content {
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(0, 0, 0, 0.6);
+    background: rgba(20, 17, 28, 0.75);
 }
 
 .calendar-popup-fond[hidden] {
@@ -628,15 +512,15 @@ main.main-content {
 }
 
 .calendar-popup {
-    box-sizing: border-box;
     width: 100%;
-    max-width: 360px;
+    max-width: 380px;
     max-height: 70vh;
     overflow-y: auto;
-    padding: 16px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--panel);
+    padding: 14px 16px 18px;
+    border: 3px solid var(--encre);
+    outline: 4px solid var(--papier);
+    background: var(--papier);
+    color: var(--encre);
 }
 
 .calendar-popup-entete {
@@ -648,7 +532,7 @@ main.main-content {
 
 .calendar-popup-entete h3 {
     margin: 0;
-    font-size: 16px;
+    font: var(--titre);
 }
 
 .calendar-popup-entete h3::first-letter {
@@ -657,533 +541,125 @@ main.main-content {
 
 .calendar-popup-fermer {
     flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 22px;
-    cursor: pointer;
+    width: 44px;
+    height: 44px;
+    font-size: 28px;
+    line-height: 1;
 }
 
 .calendar-popup-fermer:hover {
-    background: var(--panel-soft);
-    color: var(--text);
+    background: var(--encre);
+    color: var(--papier);
+}
+
+.calendar-popup :focus-visible {
+    outline-color: var(--rose);
 }
 
 .calendar-popup-liste {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-top: 12px;
+    margin-top: 8px;
 }
 
 .calendar-popup-evenement {
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: #292929;
+    padding: 8px 12px 10px;
+    background: var(--glace);
+    overflow-wrap: anywhere;
 }
 
 .calendar-popup-heure {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
-    color: var(--muted);
 }
 
 .calendar-popup-titre-evenement {
-    margin-top: 2px;
-    font-size: 14px;
-    overflow-wrap: anywhere;
+    font-size: 17px;
+    font-weight: 600;
 }
 
 .calendar-popup-detail {
     margin-top: 4px;
-    font-size: 12px;
-    color: var(--muted);
+    font-size: 15px;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.calendar-popup-vide {
-    font-size: 13px;
-    color: var(--muted);
 }
 
 .empty-view {
-    padding: 30px;
+    margin: auto;
+    text-align: center;
+}
+
+.empty-view h2 {
+    margin: 0 0 8px;
+    font: var(--titre);
+    font-size: 34px;
+}
+
+.empty-view p {
+    margin: 0;
 }
 
 /* =========================
-   Services
+   Petite fenêtre et téléphone : la case passe en haut
    ========================= */
 
-.services-panel {
-    padding: 8px;
-}
+@media (max-width: 760px) {
+    #app-shell {
+        --hauteur-scene: clamp(110px, 28dvh, 240px);
 
-.services-title {
-    margin-bottom: 12px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    color: #666;
-    text-transform: uppercase;
-}
-
-.service-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 6px;
-}
-
-.service-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-}
-
-.service-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #555;
-}
-
-.service-dot.on {
-    background: #62df92;
-}
-
-.service-dot.off {
-    background: #d65c5c;
-}
-
-.service-button {
-    padding: 6px 10px;
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    background: var(--panel);
-    color: var(--text);
-    font-size: 11px;
-    cursor: pointer;
-}
-
-.service-button:hover {
-    background: var(--panel-soft);
-}
-
-/* =========================
-   Responsive mobile
-   ========================= */
-
-@media (max-width: 700px) {
-    html,
-    body,
-    #app-shell,
-    .main-content,
-    main.main-content {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--hauteur-scene) minmax(0, 1fr);
         height: 100dvh;
     }
 
-    .topbar {
-        flex-basis: 64px;
-        height: 64px;
+    #app-shell[data-vue="calendar-view"] {
+        --hauteur-scene: 110px;
+    }
+
+    #gouttiere {
+        inset: 0 0 auto;
+        height: var(--hauteur-scene);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), 0 100%);
+    }
+
+    #scene {
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 31px), 0 calc(100% - 9px));
+    }
+
+    .scene-logo {
+        inset: 12px 4% 34px 40%;
+    }
+
+    #etat {
+        left: 14px;
+        bottom: 24px;
+        font-size: 22px;
+    }
+
+    .main-content {
         gap: 10px;
-        padding: 0 12px;
+        padding: 4px 12px max(12px, env(safe-area-inset-bottom));
     }
 
-    .topbar h1 {
-        font-size: 18px;
-        letter-spacing: 4px;
-    }
-
-    .topbar p {
-        font-size: 11px;
-    }
-
-    .status {
-        gap: 6px;
-        font-size: 11px;
-    }
-
-    .burger-button {
-        width: 36px;
-        height: 36px;
-        flex: 0 0 36px;
-    }
-
-    .burger-button span {
-        width: 20px;
-    }
-
-    .sidebar {
-        width: min(280px, 86vw);
-        height: 100dvh;
-    }
-
-    .sidebar-header {
-        height: 64px;
-        padding: 0 18px;
-    }
-
-    .sidebar-nav {
-        padding: 14px 10px;
+    .nav {
+        gap: 0 14px;
+        padding-left: 4px;
     }
 
     .nav-item {
-        padding: 13px 14px;
-    }
-
-    #conversation {
-        padding: 18px 12px;
-    }
-
-    .message {
-        max-width: 88%;
-        margin-bottom: 10px;
-        padding: 10px 12px;
-        font-size: 14px;
-    }
-
-    .message.elise {
-        max-width: 94%;
-        font-size: 14px;
-    }
-
-    .message.elise ul,
-    .message.elise ol {
-        margin-left: 1.15rem;
-    }
-
-    .message.elise pre {
-        margin: 0.8rem 0;
-        padding: 0.85rem;
-        border-radius: 8px;
-    }
-
-    .message.elise pre code {
-        font-size: 12px;
-    }
-
-    .code-header {
-        margin: -0.85rem -0.85rem 0.75rem;
-        padding: 0.55rem 0.7rem;
-    }
-
-    #zone-saisie {
-        gap: 6px;
-        padding: 10px 10px 12px;
-        padding-bottom: max(12px, env(safe-area-inset-bottom));
-        background: #111;
-    }
-
-    #message {
-        min-width: 0;
-        padding: 12px 13px;
-        border-radius: 12px;
-        font-size: 16px;
-    }
-
-    #envoyer {
-        flex: 0 0 auto;
-        padding: 0 15px;
-        border-radius: 12px;
-    }
-
-    #vocal,
-    #couper,
-    #muet {
-        min-height: 38px;
-    }
-
-    .calendar-page {
-        padding: 14px 12px;
-        overflow-x: hidden;
-    }
-
-    .calendar-toolbar {
-        gap: 12px;
-        margin-bottom: 14px;
-    }
-
-    .calendar-toolbar h2 {
-        font-size: 21px;
-    }
-
-    .calendar-toolbar p {
-        font-size: 12px;
-    }
-
-    .calendar-actions {
-        flex-shrink: 0;
-    }
-
-    .calendar-actions button {
-        min-width: 36px;
-        height: 36px;
-        padding: 0 10px;
-    }
-
-    .calendar-card {
-        overflow-x: auto;
-        overflow-y: hidden;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .calendar-weekdays,
-    .calendar-grid {
-        min-width: 700px;
-    }
-
-    .calendar-day {
-        min-height: 95px;
-        padding: 8px;
-    }
-
-    .empty-view {
-        padding: 20px 14px;
-    }
-
-    .services-panel {
-        padding: 6px;
-    }
-
-    .service-row {
-        padding: 11px 6px;
-    }
-
-    .service-button {
-        min-height: 34px;
-    }
-}
-
-@media (max-width: 480px) {
-    .topbar {
-        padding: 0 8px;
-    }
-
-    .topbar h1 {
-        font-size: 17px;
-        letter-spacing: 3px;
-    }
-
-    .topbar p {
-        display: none;
-    }
-
-    .status {
-        margin-left: auto;
-        max-width: 105px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #conversation {
-        padding: 14px 9px;
+        font-size: 22px;
     }
 
     .message {
         max-width: 92%;
     }
 
-    .message.elise {
-        max-width: 97%;
-    }
-
-    #zone-saisie {
-        padding-inline: 8px;
-    }
-
-    #envoyer {
-        padding: 0 13px;
-    }
-
     .calendar-toolbar {
-        align-items: flex-start;
+        padding-left: 4px;
     }
 
     .calendar-toolbar h2 {
-        font-size: 19px;
-    }
-
-    .calendar-actions {
-        gap: 5px;
-    }
-
-    .calendar-actions button {
-        min-width: 34px;
-        height: 34px;
-        padding: 0 8px;
+        font-size: 26px;
     }
 }
-
-/* =========================
-   Mobile navigation + calendrier
-   ========================= */
-
-@media (max-width: 700px) {
-    /* Sidebar : panneau mobile plus lisible */
-    .sidebar {
-        width: min(300px, 88vw);
-        box-shadow: 18px 0 40px rgba(0, 0, 0, 0.35);
-    }
-
-    .sidebar-header {
-        height: 64px;
-        padding: 0 16px;
-    }
-
-    .sidebar-title {
-        font-size: 15px;
-        letter-spacing: 3px;
-    }
-
-    .sidebar-nav {
-        gap: 6px;
-        padding: 12px 10px 18px;
-    }
-
-    .nav-item {
-        min-height: 44px;
-        padding: 12px 14px;
-        border-radius: 12px;
-        font-size: 14px;
-    }
-
-    .services-panel {
-        margin-top: 8px;
-        padding: 10px;
-        border-top: 1px solid var(--border);
-    }
-
-    .services-title {
-        margin-bottom: 8px;
-        font-size: 10px;
-    }
-
-    .service-row {
-        min-height: 42px;
-        padding: 8px 4px;
-    }
-
-    .service-info {
-        font-size: 12px;
-    }
-
-    .service-button {
-        min-width: 62px;
-        min-height: 34px;
-        padding: 6px 9px;
-        font-size: 11px;
-    }
-
-    /* Overlay plus présent sur téléphone */
-    .sidebar-overlay {
-        background: rgba(0, 0, 0, 0.62);
-        backdrop-filter: blur(2px);
-    }
-
-    /* Calendrier */
-    .calendar-page {
-        padding: 12px 10px 16px;
-    }
-
-    .calendar-toolbar {
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 12px;
-    }
-
-    .calendar-toolbar > div:first-child {
-        min-width: 0;
-    }
-
-    .calendar-toolbar h2 {
-        font-size: 20px;
-        line-height: 1.1;
-    }
-
-    .calendar-toolbar p {
-        margin-top: 4px;
-        font-size: 11px;
-    }
-
-    .calendar-actions {
-        gap: 5px;
-    }
-
-    .calendar-actions button {
-        min-width: 34px;
-        height: 34px;
-        padding: 0 8px;
-        border-radius: 8px;
-    }
-
-    /*
-       On conserve les 7 colonnes, mais dans un conteneur scrollable.
-       630px ≈ 90px par jour : assez pour lire les événements.
-    */
-    .calendar-card {
-        width: 100%;
-        overflow-x: auto;
-        overflow-y: hidden;
-        overscroll-behavior-x: contain;
-        scrollbar-width: thin;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .calendar-weekdays,
-    .calendar-grid {
-        min-width: 630px;
-    }
-
-    .calendar-weekdays div {
-        padding: 9px 6px;
-        font-size: 10px;
-    }
-
-    .calendar-day {
-        min-height: 88px;
-        padding: 7px;
-    }
-
-    .calendar-day-number {
-        font-size: 12px;
-    }
-
-    .calendar-events {
-        gap: 4px;
-        margin-top: 6px;
-    }
-
-    .calendar-event {
-        padding: 5px 6px;
-        border-radius: 6px;
-        font-size: 10px;
-    }
-}
-
-@media (max-width: 480px) {
-    .sidebar {
-        width: 90vw;
-        max-width: 310px;
-    }
-
-    .calendar-toolbar {
-        flex-wrap: wrap;
-    }
-
-    .calendar-actions {
-        margin-left: auto;
-    }
-
-    .calendar-weekdays,
-    .calendar-grid {
-        min-width: 595px;
-    }
-}
-

@@ -1,13 +1,13 @@
 import { marked } from "./marked.esm.js";
+import { Scene } from "./logo.js";
 
 // Dépense du mois (estimation locale) et mode secours.
 function afficherBudget(etat) {
     const texte = document.getElementById("budget");
-    const dot = document.getElementById("budget-dot");
     const euros = (valeur) => valeur.toFixed(2).replace(".", ",");
 
     let contenu =
-        `Budget : ${euros(etat.depense_euros)} € / ${euros(etat.plafond_euros)} €`;
+        `${euros(etat.depense_euros)} € sur ${euros(etat.plafond_euros)} €`;
 
     if (etat.secours) {
         contenu += " (modèle de secours)";
@@ -15,16 +15,13 @@ function afficherBudget(etat) {
 
     texte.textContent = contenu;
 
-    const normal = !etat.secours && !etat.plafond_atteint;
-    dot.classList.toggle("on", normal);
-    dot.classList.toggle("off", !normal);
+    texte.classList.toggle("alerte", Boolean(etat.secours || etat.plafond_atteint));
 }
 
 fetch("/budget")
     .then((reponse) => reponse.json())
     .then(afficherBudget)
     .catch((erreur) => console.error("Erreur budget :", erreur));
-console.log("[MARKED TEST]", marked.parse("**Salut**"));
 
 const conversation = document.getElementById("conversation");
 const champMessage = document.getElementById("message");
@@ -32,14 +29,18 @@ const boutonEnvoyer = document.getElementById("envoyer");
 const champEtat = document.getElementById("etat");
 const boutonVocal = document.getElementById("vocal");
 
-let vocalActif = false;
+// null : pas encore connu, le premier état reçu règle le bouton.
+let vocalActif = null;
 let autoScrollActif = true;
 let scrollAutomatiqueEnCours = false;
-const textesEtat = {
-    IDLE: "En ligne",
-    THINKING: "Réflexion...",
-    SPEAKING: "Parle...",
-    LISTENING: "Écoute..."
+const scene = new Scene(document.getElementById("scene"));
+
+// État du serveur → état du logo et texte du cartouche.
+const affichageEtats = {
+    IDLE: ["repos", "Je suis là"],
+    THINKING: ["pense", "Je cherche"],
+    SPEAKING: ["parle", "Je te réponds"],
+    LISTENING: ["ecoute", "Je t'écoute"]
 };
 
 function coloriserCode(conteneur) {
@@ -206,19 +207,25 @@ champMessage.addEventListener("keydown", function (e) {
 // États envoyés par le serveur à chaque changement (événement « etat »),
 // et relus toutes les 2 s au cas où la connexion aurait sauté.
 function afficherEtat(donnees) {
-    if (donnees.etat in textesEtat){
-        let texte = textesEtat[donnees.etat];
+    if (donnees.etat in affichageEtats) {
+        let [etatLogo, texte] = affichageEtats[donnees.etat];
 
         // Conversation ouverte : plus besoin de dire « Élise ».
         if (donnees.etat === "IDLE" && donnees.muet) {
-            texte = "Muet";
+            etatLogo = "muet";
+            texte = "Mode muet";
         } else if (donnees.etat === "IDLE" && donnees.conversation) {
             texte = "En conversation";
         } else if (donnees.etat === "IDLE" && !donnees.ecoute) {
-            texte = "Écoute en pause";
+            texte = "Micro coupé";
         }
 
-        champEtat.textContent = texte;
+        scene.changerEtat(etatLogo);
+
+        // Annoncé par les lecteurs d'écran : seulement quand il change.
+        if (champEtat.textContent !== texte) {
+            champEtat.textContent = texte;
+        }
     }
 
     if (donnees.ecoute !== vocalActif) {
@@ -239,6 +246,7 @@ const boutonMuet = document.getElementById("muet");
 function afficherBoutonMuet(actif) {
     muetActif = Boolean(actif);
     boutonMuet.textContent = muetActif ? "Rendre la voix" : "Mode muet";
+    boutonMuet.classList.toggle("actif", muetActif);
 }
 
 boutonMuet.addEventListener("click", async () => {
@@ -257,6 +265,7 @@ function afficherBoutonVocal(actif) {
     boutonVocal.textContent = vocalActif
         ? "Mettre l'écoute en pause"
         : "Reprendre l'écoute";
+    boutonVocal.classList.toggle("actif", !vocalActif);
 }
 
 
@@ -352,6 +361,14 @@ socket.addEventListener("message", (event) => {
 
     scrollerEnBas()
     }
+    if (donnees.type === "interruption") {
+        // Jonathan l'a coupée en parlant : la réponse affichée est marquée.
+        if (messageEliseCourant !== null && texteEliseCourant) {
+            messageEliseCourant.classList.add("coupee");
+        }
+        return;
+    }
+
     if (donnees.type === "calendrier_modifie") {
         chargerEvenements();
         return;
@@ -402,25 +419,8 @@ conversation.addEventListener("scroll", () => {
 
 
 
-const burgerButton = document.getElementById("burger-button");
-const sidebar = document.getElementById("sidebar");
-const sidebarOverlay = document.getElementById("sidebar-overlay");
-
 const navItems = document.querySelectorAll(".nav-item");
 const appViews = document.querySelectorAll(".app-view");
-
-function ouvrirSidebar() {
-    sidebar.classList.add("open");
-    sidebarOverlay.classList.add("visible");
-}
-
-function fermerSidebar() {
-    sidebar.classList.remove("open");
-    sidebarOverlay.classList.remove("visible");
-}
-
-burgerButton.addEventListener("click", ouvrirSidebar);
-sidebarOverlay.addEventListener("click", fermerSidebar);
 
 navItems.forEach((item) => {
     item.addEventListener("click", () => {
@@ -433,12 +433,13 @@ navItems.forEach((item) => {
             view.classList.toggle("active", view.id === viewId);
         });
 
+        // Le calendrier prend plus de place que le chat.
+        document.getElementById("app-shell").dataset.vue = viewId;
+
         // Rattrape une notification manquée (WebSocket coupé, onglet en veille).
         if (viewId === "calendar-view") {
             chargerEvenements();
         }
-
-        fermerSidebar();
     });
 });
 

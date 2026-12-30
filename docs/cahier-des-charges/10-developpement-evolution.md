@@ -44,7 +44,7 @@ Autres limites structurelles : une seule réponse à la fois (verrou unique, inc
 | **Applications** (`modules/applications.py`) | **Garder** | Recherche dans le menu Démarrer, le Bureau et le registre ; une ressemblance de nom ne lance rien sans confirmation (cohérent avec D67). Spécifique à Windows, ce qui convient à la phase 1. |
 | **Spotify** (`modules/spotify.py`) | **Garder** | Fonctionnel, chaque commande est vérifiée. Dépendance au cloud déjà signalée. |
 | **Coque Tauri et lanceur** | **Garder et refactoriser** | Le protocole `[SETUP]` est utile. Retirer WSL une fois Fish remplacé ; configuration centrale ; `requirements.txt`. |
-| **Interface web** (`interfaces/static/`) | **Remplacer plus tard** | Par l'icône discrète et le HUD en direction artistique JARVIS (D51 à D53). L'atelier a déjà une direction artistique « HUD holographique » réutilisable. |
+| **Interface web** (`interfaces/static/`) | **Remplacer plus tard** | Par l'icône discrète et le HUD (D51 à D53), en style comics depuis le 2026-12-30 (D140). L'atelier, en « HUD holographique », sera à accorder lors de son intégration. |
 | **Sécurité réseau** | **Corriger** | Le serveur écoute sur toutes les interfaces (`0.0.0.0`) sans authentification, et la politique de sécurité (CSP) de Tauri est désactivée. En phase 1, n'écouter qu'en local. |
 | `services/gestionnaire.py`, `services/vocal.py` | **Supprimer** | Fichiers vides. |
 | `tests/test_llm.py`, `tests/test_stream.py` | **Supprimer** | Obsolètes (imports `module.tache` qui n'existent plus). |
@@ -118,7 +118,7 @@ Plan technique détaillé : `docs/phase1/plan.md` ; prompt : `docs/phase1/prompt
 - Domotique : lumière et hi-fi. *(D88)*
 - Contrôle étendu du PC : navigateur, VS Code, terminal. *(D81)*
 - Initiatives et discrétion : signaler les erreurs, modes de travail. *(D72, D73)*
-- HUD complet et direction artistique. *(D51, D53)*
+- HUD complet et direction artistique. *(D51, D53)* **Commencé le 2026-12-30, avant les phases 2 et 3, au choix de Jonathan** (D142), dans un style comics (D140) : logo animé, habillage de la fenêtre, icône discrète, puis contenu du HUD.
 - Intégration de l'atelier à l'application d'Élise (D114) : choix du modèle par tâche (D137) et **schémas à trous** (D138) — schéma du cours avec positions des étiquettes données par une reconnaissance de texte locale et choix des trous par Claude ; schéma généré à partir de la structure d'un processus (voies métaboliques) ; correction des trous à la main ; chaque trou devient une carte de révision. Et **questions de calcul nutritionnel** (D139) pour réviser les valeurs moyennes des aliments et les RNP des nutriments, sur le modèle des contrôles de cours.
 - Portabilité : serveur, chat à distance. *(D99)*
 - Lunettes connectées. *(D77)*

@@ -161,6 +161,9 @@ class Dialogue:
     def elise_occupee(self):
         return self.assistant.reponse_en_cours() or self.tts.est_occupe()
 
+    def jonathan_parle(self):
+        return self._jonathan_parle
+
     def _ouvrir(self):
         with self._verrou:
             deja = self.conversation_ouverte

@@ -1,6 +1,24 @@
 from threading import Lock
 
 
+def etat_visible(etat, elise_parle, jonathan_parle):
+    """
+    L'état à montrer (logo, D126). L'état interne repasse à IDLE dès que le
+    modèle a fini d'écrire, alors qu'Élise parle encore ; et il y reste quand
+    Jonathan l'interrompt, alors qu'il est en train de parler.
+    """
+    if etat != "IDLE":
+        return etat
+
+    if elise_parle:
+        return "SPEAKING"
+
+    if jonathan_parle:
+        return "LISTENING"
+
+    return etat
+
+
 class EtatElise:
     """
     État affiché par l'interface (et, plus tard, l'animation du logo, D126).

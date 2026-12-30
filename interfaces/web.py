@@ -5,6 +5,7 @@ from core.dialogue import Dialogue
 from services.echo import creer_suppresseur
 from services.ecoute import EcoutePermanente
 from core.elise import Elise, decouper_pour_tts
+from core.etat import etat_visible
 from core.journal import apercu
 from modules.applications import lancer_application_locale
 from modules.taches import (
@@ -122,9 +123,15 @@ gestionnaire_tts.callback_debut_lecture = (
     lambda: assistant.etat.changer("SPEAKING")
 )
 
-gestionnaire_tts.callback_fin_lecture = (
-    lambda: assistant.etat.changer("IDLE")
-)
+
+def fin_de_lecture():
+    assistant.etat.changer("IDLE")
+    # L'état interne était souvent déjà IDLE (texte fini avant la voix) :
+    # l'interface doit quand même savoir qu'Élise s'est tue.
+    envoyer_etat()
+
+
+gestionnaire_tts.callback_fin_lecture = fin_de_lecture
 websockets_actifs = set()
 verrou_websockets = Lock()
 boucle_asyncio = None
@@ -205,7 +212,11 @@ def recevoir_message_stream(donnees: MessageUtilisateur):
 
 def etat_complet():
     return {
-        "etat": assistant.etat.obtenir(),
+        "etat": etat_visible(
+            assistant.etat.obtenir(),
+            elise_parle=gestionnaire_tts.est_occupe(),
+            jonathan_parle=dialogue is not None and dialogue.jonathan_parle(),
+        ),
         "conversation": dialogue is not None and dialogue.conversation_ouverte,
         "ecoute": dialogue is not None and dialogue.ecoute_active(),
         "muet": dialogue is not None and dialogue.muet,
@@ -332,13 +343,21 @@ if stt.obtenir() is not None and config.SECOND_AVIS_REVEIL:
     except Exception as erreur:
         print("[WEB INIT] Second avis (Canary) indisponible :", repr(erreur), flush=True)
 
+
+def phrase_entendue(texte, audio):
+    dialogue.sur_phrase(texte, audio)
+    # Jonathan a fini de parler : l'état montré change même si l'état
+    # interne n'a pas bougé (phrase ignorée, commande).
+    envoyer_etat()
+
+
 if stt.obtenir() is not None:
     dialogue.ecoute = EcoutePermanente(
         stt.obtenir(),
         sur_debut=dialogue.sur_debut_parole,
         sur_parole_soutenue=dialogue.sur_parole_soutenue,
         sur_texte_partiel=dialogue.sur_texte_partiel,
-        sur_phrase=dialogue.sur_phrase,
+        sur_phrase=phrase_entendue,
         # La voix d'Élise captée par le micro est retirée avant l'écoute.
         echo=creer_suppresseur(stt.obtenir().frequence, gestionnaire_tts.lecteur),
     )

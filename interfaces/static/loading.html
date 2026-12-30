@@ -3,69 +3,92 @@
 <head>
     <meta charset="UTF-8">
     <title>Élise</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Chemins relatifs : cette page est servie par Tauri, pas par Élise. -->
+    <link rel="stylesheet" href="base.css">
 
     <style>
+        html,
         body {
-            margin: 0;
-            background: #0d0d0d;
-            color: #d8d8d8;
-            font-family: Consolas, monospace;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .scene {
+            height: 100%;
+        }
+
+        .scene-logo {
+            inset: 8% 4% 34%;
+        }
+
+        .demarrage {
+            position: absolute;
+            left: 24px;
+            bottom: 24px;
             display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 14px;
         }
 
-        .console {
-            width: 520px;
-            padding: 30px;
-            border: 1px solid #2a2a2a;
-            border-radius: 10px;
-            background: #111;
-        }
-
-        h1 {
-            margin-top: 0;
-            margin-bottom: 25px;
-            font-size: 22px;
-            font-weight: normal;
+        .cartouche {
+            font-size: 40px;
         }
 
         .service {
-            margin: 10px 0;
+            margin: 0;
+            padding: 5px 12px;
+            background: var(--encre);
+            font-size: 17px;
+            font-weight: 600;
         }
 
-        .waiting {
-            color: #777;
-        }
-
+        .waiting,
         .loading {
-            color: #d4b85f;
+            color: var(--discret);
         }
 
         .ready {
-            color: #72c279;
+            color: var(--glace);
         }
 
         .error {
-            color: #d86666;
+            background: var(--papier);
+            color: #b00040;
         }
     </style>
 </head>
 
 <body>
 
-    <div class="console">
-        <h1>&gt; Démarrage d'Élise</h1>
-
-        <p id="ollama" class="service waiting">Ollama : WAITING</p>
-        <p id="web" class="service waiting">Serveur Élise : WAITING</p>
+    <div id="scene" class="scene">
+        <div class="demarrage">
+            <div class="cartouche">Je me réveille</div>
+            <p id="ollama" class="service waiting">Ollama : en attente</p>
+            <p id="web" class="service waiting">Serveur Élise : en attente</p>
+        </div>
     </div>
+
+    <!-- Le logo à part : s'il ne se charge pas, le démarrage continue. -->
+    <script type="module">
+        import { Scene } from "./logo.js";
+
+        new Scene(document.getElementById("scene"), "pense");
+    </script>
 
     <script>
         const noms = {
             ollama: "Ollama",
             web: "Serveur Élise"
+        };
+
+        const textesStatut = {
+            WAITING: "en attente",
+            LOADING: "démarrage",
+            READY: "prêt",
+            ERROR: "erreur, voir le dossier logs"
         };
 
         window.__TAURI__.event.listen("setup-status", (evenement) => {
@@ -87,7 +110,7 @@
 
             ligne.classList.add(statut.toLowerCase());
 
-            ligne.textContent = `${noms[service]} : ${statut}`;
+            ligne.textContent = `${noms[service]} : ${textesStatut[statut] || statut}`;
 
             if (service === "web" && statut === "READY") {
                 // Doit correspondre à HOTE_WEB et PORT_WEB de config.py.
