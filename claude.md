@@ -157,7 +157,12 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
   résumé `python -m services.rapport_perf`), mémoire en un seul appel à Ollama
   et anticipée sur le texte provisoire, premier morceau à la virgule, WASAPI,
   réflexion de Haiku réglable (`python -m services.modele.essai_latence`).
-  Reste : séance de mesure au casque, puis `docs/phase1/validation.md`.
+  **Séance faite fin décembre 2026 : objectif d'une seconde non atteint, laissé
+  ouvert.** Réponse entendue : médiane 2,39 s, 0 sur 38 sous 1 s (écoute 0,66,
+  mémoire 0,21, modèle 1,23, voix 0,12) ; interruption 0,29 s + 0,05 s,
+  objectif atteint. Jonathan garde les réglages actuels (2026-12-30) et passe à
+  autre chose que la voix. Hypothèses et leviers restants : section 6 de la
+  fiche. Pas faits : essai du budget en vrai, `docs/phase1/validation.md`.
 
 - Phase 0 **terminée** : tests et résultats dans `phase0/` (sommaire :
   `phase0/README.md`). Les scripts de test restent utilisables pour mesurer.
