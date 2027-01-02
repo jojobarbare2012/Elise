@@ -374,6 +374,11 @@ socket.addEventListener("message", (event) => {
         return;
     }
 
+    if (donnees.type === "volume") {
+        scene.noterVolume(donnees.niveau);
+        return;
+    }
+
     if (donnees.type === "etat") {
         afficherEtat(donnees);
         return;

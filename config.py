@@ -263,6 +263,15 @@ REFLEXION_CONVERSATION = True
 # périphérique refuse.
 AUDIO_WASAPI = True
 
+
+# ------------------------------------------------------------
+# Interface
+# ------------------------------------------------------------
+
+# Volume de la voix envoyé au logo animé, pendant la parole seulement (un
+# nombre, jamais l'audio).
+VOLUMES_PAR_SECONDE = 20
+
 # ------------------------------------------------------------
 # Finitions (étape 1.5)
 # ------------------------------------------------------------

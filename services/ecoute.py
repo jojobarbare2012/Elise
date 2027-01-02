@@ -21,6 +21,7 @@ import sounddevice as sd
 
 from services.audio import ouvrir_flux
 from services.stt import DetecteurPhrase
+from services.volume import Niveau
 
 
 class EcoutePermanente:
@@ -36,6 +37,8 @@ class EcoutePermanente:
         # Instant (perf_counter) où Jonathan a fini de parler, latence du
         # micro retirée : départ de la mesure de bout en bout (étape 1.6).
         self.fin_parole = None
+        # Force de la voix de Jonathan, écho retiré, pour le logo animé.
+        self.niveau = Niveau()
 
         self._active = Event()
         self._file = queue.Queue()
@@ -127,6 +130,7 @@ class EcoutePermanente:
                 if self.echo is not None:
                     bloc = self.echo.nettoyer(bloc)
 
+                self.niveau.noter(bloc)
                 finie = detecteur.traiter(bloc)
 
             except Exception as erreur:

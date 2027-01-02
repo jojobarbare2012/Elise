@@ -12,6 +12,7 @@ from collections import deque
 from threading import Lock
 
 import config
+from services.volume import Niveau
 
 
 class LecteurAudio:
@@ -33,6 +34,8 @@ class LecteurAudio:
 
         # Reçoit une copie de chaque bloc joué (suppression d'écho).
         self.sur_son = None
+        # Force de ce qui est joué, pour le logo animé.
+        self.niveau = Niveau()
 
         self._flux = None
 
@@ -142,6 +145,9 @@ class LecteurAudio:
             self._en_silence = rempli == 0
 
         sortie[rempli:, 0] = 0.0
+
+        if rempli:
+            self.niveau.noter(sortie[:, 0])
 
         if self.sur_son is not None:
             try:

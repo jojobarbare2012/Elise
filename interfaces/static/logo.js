@@ -5,6 +5,7 @@
  *
  *   const scene = new Scene(document.getElementById("scene"));
  *   scene.changerEtat("ecoute");
+ *   scene.noterVolume(0.6);   // voix en cours, entre 0 et 1, en continu
  *
  * Réglages choisis par Jonathan sur maquette (2026-12-30) : lumière qui
  * circule sur des traits fixes, bleu glacier, branches redressées, épaisseur 8,
@@ -34,28 +35,63 @@ const CHEVRONS = [
 
 const onde = (t, periode, retard = 0) => Math.sin(TOUR * (t / periode - retard));
 
+const PAS_VOLUME_S = 0.01;
+const MEMOIRE_VOLUME = 48;          // près d'une demi-seconde
+const SILENCE_SANS_NOUVELLE_S = 0.25;
+
 /**
- * Volume simulé d'une voix, entre 0 et 1, relisible avec un retard : c'est ce
- * qui fait voyager la trame. Sera remplacé par les vrais volumes.
+ * Volume de la voix en cours, et ce qu'il était un peu plus tôt : c'est ce
+ * retard qui fait voyager la trame entre le logo et les bords.
  */
-function voix(t, graine) {
-    const syllabe = Math.max(0, Math.sin(TOUR * 4.1 * t + 1.8 * Math.sin(1.7 * t + graine)));
-    const accent = 0.6 + 0.4 * Math.sin(TOUR * 0.83 * t + graine * 2);
-    const phrase = Math.min(1, Math.max(0, 1.6 + 2.4 * Math.sin(1.9 * t + graine)));
+class Volume {
+    constructor() {
+        this.passe = new Float32Array(MEMOIRE_VOLUME);    // [0] = maintenant
+        this.effacer();
+    }
 
-    return syllabe ** 0.8 * accent * phrase;
+    effacer() {
+        this.cible = 0;
+        this.valeur = 0;
+        this.attente = 0;
+        this.reste = 0;
+        this.passe.fill(0);
+    }
+
+    noter(niveau) {
+        this.cible = Math.min(1, Math.max(0, niveau));
+        this.attente = 0;
+    }
+
+    avancer(ecoule) {
+        this.attente += ecoule;
+        this.reste += ecoule;
+
+        // Plus de nouvelles du serveur : silence.
+        if (this.attente > SILENCE_SANS_NOUVELLE_S) {
+            this.cible = 0;
+        }
+
+        // Monte vite, redescend plus doucement, comme un vumètre.
+        for (; this.reste >= PAS_VOLUME_S; this.reste -= PAS_VOLUME_S) {
+            this.valeur += (this.cible - this.valeur) * (this.cible > this.valeur ? 0.35 : 0.13);
+            this.passe.copyWithin(1, 0);
+            this.passe[0] = this.valeur;
+        }
+    }
+
+    ilYA(secondes) {
+        return this.passe[Math.min(MEMOIRE_VOLUME - 1, Math.round(secondes / PAS_VOLUME_S))];
+    }
 }
-
-const VOIX_JONATHAN = 1;
-const VOIX_ELISE = 4;
 
 /* Un état :
  * - fond, sombre, vif : aplat, points sombres des bords, points clairs ;
  * - images : images par seconde utiles (le reste serait du calcul perdu) ;
- * - logo(t) : lumière de l'hexagone et des chevrons (0 à 1), tourne (lumière
+ * - logo(t, volume) : lumière de l'hexagone et des chevrons (0 à 1), tourne (lumière
  *   sur l'hexagone), courant (-1 vers le centre, 1 vers l'extérieur), niveau
  *   (volume), gris ;
- * - point(t, r, angle) : taille d'un point clair, r = distance au logo (0 à 1).
+ * - point(t, r, angle, volume) : taille d'un point clair, r = distance au logo
+ *   (0 à 1).
  */
 const ETATS = {
     repos: {
@@ -70,14 +106,14 @@ const ETATS = {
     },
     ecoute: {
         fond: "#0b6bcb", sombre: "#07448c", vif: "#4fd0ff", images: 60, eclairs: PAPIER,
-        logo: (t) => ({
-            hexagone: 0.6 + 0.4 * voix(t - 0.14, VOIX_JONATHAN),
-            interieur: 0.6 + 0.4 * voix(t - 0.07, VOIX_JONATHAN),
-            exterieur: 0.6 + 0.4 * voix(t, VOIX_JONATHAN),
-            tourne: 0, courant: -1, niveau: voix(t, VOIX_JONATHAN), gris: 0,
+        logo: (t, volume) => ({
+            hexagone: 0.6 + 0.4 * volume.ilYA(0.14),
+            interieur: 0.6 + 0.4 * volume.ilYA(0.07),
+            exterieur: 0.6 + 0.4 * volume.ilYA(0),
+            tourne: 0, courant: -1, niveau: volume.ilYA(0), gris: 0,
         }),
         // La voix de Jonathan arrive des bords.
-        point: (t, r) => 0.75 * voix(t - (1 - r) * 0.3, VOIX_JONATHAN),
+        point: (t, r, angle, volume) => 0.85 * volume.ilYA((1 - r) * 0.3),
     },
     pense: {
         fond: "#cf1463", sombre: "#8a0a40", vif: "#ff7dab", images: 60,
@@ -91,14 +127,14 @@ const ETATS = {
     },
     parle: {
         fond: "#f7b900", sombre: "#e2711d", vif: "#fff291", images: 60, eclairs: ENCRE,
-        logo: (t) => ({
-            hexagone: 0.75 + 0.25 * voix(t, VOIX_ELISE),
-            interieur: 0.6 + 0.4 * voix(t - 0.07, VOIX_ELISE),
-            exterieur: 0.5 + 0.5 * voix(t - 0.14, VOIX_ELISE),
-            tourne: 0, courant: 1, niveau: voix(t, VOIX_ELISE), gris: 0,
+        logo: (t, volume) => ({
+            hexagone: 0.75 + 0.25 * volume.ilYA(0),
+            interieur: 0.6 + 0.4 * volume.ilYA(0.07),
+            exterieur: 0.5 + 0.5 * volume.ilYA(0.14),
+            tourne: 0, courant: 1, niveau: volume.ilYA(0), gris: 0,
         }),
         // La voix d'Élise part du logo.
-        point: (t, r) => 0.85 * voix(t - r * 0.3, VOIX_ELISE),
+        point: (t, r, angle, volume) => 0.85 * volume.ilYA(r * 0.3),
     },
     muet: {
         fond: "#55535c", sombre: "#34323a", vif: "#6f6d78", images: 5,
@@ -237,6 +273,7 @@ export class Scene {
         this.precedent = null;
         this.volet = 1;
         this.t = 0;
+        this.volume = new Volume();
         this.derniere = null;
         this.poids = Object.fromEntries(Object.keys(ETATS).map((cle) => [cle, cle === etat ? 1 : 0]));
 
@@ -263,10 +300,17 @@ export class Scene {
         this.precedent = this.etat;
         this.etat = etat;
         this.volet = 0;
+        // La voix d'avant n'est pas celle qui commence.
+        this.volume.effacer();
 
         if (this.sansAnimation.matches) {
             this.avancer(1);
         }
+    }
+
+    /** Volume de la voix en cours (0 à 1) : Jonathan ou Élise, selon l'état. */
+    noterVolume(niveau) {
+        this.volume.noter(niveau);
     }
 
     boucler(instant) {
@@ -364,6 +408,7 @@ export class Scene {
         }
 
         this.t += ecoule * VITESSE;
+        this.volume.avancer(ecoule);
         this.volet = Math.min(1, this.volet + ecoule / DUREE_VOLET_S);
 
         this.dessinerCase();
@@ -386,7 +431,7 @@ export class Scene {
                 continue;
             }
 
-            const valeurs = ETATS[cle].logo(this.t);
+            const valeurs = ETATS[cle].logo(this.t, this.volume);
 
             for (const nom in melange) {
                 melange[nom] += (valeurs[nom] * this.poids[cle]) / somme;
@@ -441,7 +486,7 @@ export class Scene {
         const clairs = new Path2D();
 
         for (const { x, y, r, angle } of this.points) {
-            const taille = PAS_TRAME * 0.46 * FORCE_TRAME * etat.point(t, r, angle);
+            const taille = PAS_TRAME * 0.46 * FORCE_TRAME * etat.point(t, r, angle, this.volume);
 
             if (taille > 0.6) {
                 clairs.moveTo(x + taille, y);
@@ -461,7 +506,7 @@ export class Scene {
     dessinerEclairs(etat) {
         const { pinceau, largeur, hauteur, cx, cy } = this;
         const graine = Math.floor(this.t * 6);
-        const niveau = etat.logo(this.t).niveau;
+        const niveau = this.volume.ilYA(0);
         const loin = this.rayon * 1.3;
 
         pinceau.fillStyle = etat.eclairs;

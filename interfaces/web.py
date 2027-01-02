@@ -4,6 +4,7 @@ from core.confirmation_vocale import ConfirmationVocale
 from core.dialogue import Dialogue
 from services.echo import creer_suppresseur
 from services.ecoute import EcoutePermanente
+from services.volume import DiffuseurVolume
 from core.elise import Elise, decouper_pour_tts
 from core.etat import etat_visible
 from core.journal import apercu
@@ -276,8 +277,9 @@ def envoyer_evenement_websocket(evenement):
         clients = list(websockets_actifs)
 
     # Une ligne par morceau de réponse noyait le journal : seulement en
-    # mode détaillé. Les erreurs d'envoi restent toujours affichées.
-    if config.JOURNAUX_DETAILLES:
+    # mode détaillé, et jamais pour les volumes (vingt par seconde). Les
+    # erreurs d'envoi restent toujours affichées.
+    if config.JOURNAUX_DETAILLES and evenement.get("type") != "volume":
         print(
             "[WS] tentative envoi :",
             evenement.get("type"),
@@ -376,6 +378,22 @@ def envoyer_etat():
 
 assistant.etat.abonner(envoyer_etat)
 dialogue.sur_changement = envoyer_etat
+
+
+# Volume de la voix en cours, pour le logo animé.
+voix_mesurees = {}
+
+if gestionnaire_tts.lecteur is not None:
+    voix_mesurees["SPEAKING"] = gestionnaire_tts.lecteur.niveau
+
+if dialogue.ecoute is not None:
+    voix_mesurees["LISTENING"] = dialogue.ecoute.niveau
+
+DiffuseurVolume(
+    etat=lambda: etat_complet()["etat"],
+    voix=voix_mesurees,
+    envoyer=envoyer_evenement_websocket,
+).demarrer()
 
 
 # Première réponse plus rapide (étape 1.5) : cache du prompt et mémoire

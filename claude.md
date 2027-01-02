@@ -168,9 +168,8 @@ Plan détaillé, étapes et critères : **`docs/phase1/plan.md`**.
 
 - **Interface** : commencée le 2026-12-30, avant les phases 2 et 3, au choix de
   Jonathan (D142). Étapes : 1. logo animé (maquette, **validée**) ; 2. habillage
-  de la fenêtre et logo sur les vrais états (**écrit, à essayer sur le PC**),
-  puis logo sur les vrais volumes de voix (**à faire**, volumes simulés pour
-  l'instant) ; 3. icône discrète sur médaillon noir ; 4. contenu du HUD, à
+  de la fenêtre et logo sur les vrais états (**validé sur le PC**), puis logo
+  sur les vrais volumes de voix (**écrit, à essayer sur le PC**) ; 3. icône discrète sur médaillon noir ; 4. contenu du HUD, à
   définir ensemble (onglet Tâches vide). Réglages choisis : lumière qui circule
   sur des traits fixes, bleu glacier, branches redressées, épaisseur 8, vitesse
   0,9, dosage moyen, animation fluide, logo sans fond dans la fenêtre.
@@ -250,6 +249,12 @@ Repères techniques utiles :
   focus). Polices Barlow dans `polices/` (licence OFL) : rien ne vient
   d'Internet. L'état montré vient de `core.etat.etat_visible()` : l'état interne
   repasse à IDLE à la fin du texte, pas à la fin de la voix.
+- **Volume des voix** (`services/volume.py`) : `LecteurAudio.niveau` et
+  `EcoutePermanente.niveau` (écho retiré) notent la force du son ;
+  `DiffuseurVolume` envoie l'événement `volume` (un nombre de 0 à 1, jamais
+  l'audio) `VOLUMES_PAR_SECONDE` fois par seconde, pendant la parole seulement.
+  L'étalonnage rend l'affichage indépendant du gain du micro. Côté page,
+  `Scene.noterVolume()`.
 - **Rapidité 1.6** : chronométrage dans `Dialogue._noter_premier_son()`
   (départ `EcoutePermanente.fin_parole`, arrivée `GestionnaireTTS.sur_premier_son`) ;
   `Elise.preparer_memoire()` appelé par `Dialogue.sur_texte_partiel()` (phrase
