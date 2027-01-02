@@ -121,7 +121,7 @@ Serveur web seul, sans la coque Tauri :
 .venv\Scripts\python.exe -m uvicorn interfaces.web:app --host 127.0.0.1 --port 8000
 ```
 
-Le serveur n'écoute que sur la machine locale (`127.0.0.1`) : il n'est pas joignable depuis le réseau.
+Le serveur n'écoute que sur la machine locale (`127.0.0.1`) : il n'est pas joignable depuis le réseau. Il ne répond qu'à la page d'Élise : un autre site ouvert dans le navigateur est refusé (ligne `[SECURITE]` du journal).
 
 ## 4. Configuration
 
@@ -163,7 +163,7 @@ Tout est dans `config.py` ; aucun secret n'y est écrit :
 
 - **Élise se coupe toute seule, ou répond à ce qu'elle vient de dire.** Le micro capte sa voix. Vérifier que le journal affiche `[ECHO] Suppression d'écho active.` (sinon : `livekit` non installé, relancer `installer.ps1`), puis lancer l'essai `--echo` (section 2 quinquies) et baisser un peu le volume du casque.
 
-- **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.html`.
+- **Port 8000 déjà utilisé.** Un ancien serveur tourne encore. Le lanceur l'arrête à la fermeture ; sinon, changer `PORT_WEB` dans `config.py`, et l'adresse dans `interfaces/static/loading.js`.
 
 ## 7 bis. Mesurer la rapidité (étape 1.6)
 

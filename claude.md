@@ -325,12 +325,25 @@ Repères techniques utiles :
 - Calendrier : un événement sur plusieurs jours n'apparaît que le premier jour.
 - Couplage Windows : `netstat`/`taskkill` dans `launcher.py`,
   `modules/applications.py` entièrement Windows.
-- Sécurité : serveur sans authentification (limité à `127.0.0.1` depuis
-  l'étape 1.0) ; CSP Tauri désactivée.
-- L'adresse du serveur est écrite en dur dans `interfaces/static/loading.html`
+- Sécurité (revue du 2027-01-02) : serveur sans mot de passe, limité à
+  `127.0.0.1` et à la page d'Élise (`interfaces/protection.py` : adresse,
+  origine, politique de contenu). Avant, n'importe quel site ouvert dans un
+  navigateur pouvait lire les conversations par le WebSocket ou rouvrir le
+  micro. Toute route nouvelle est protégée d'office ; ne jamais ajouter de CORS
+  ouvert. Une réponse du modèle passe toujours par `rendu.js` (jamais de HTML
+  brut dans `innerHTML`). Un programme installé sur le PC peut encore appeler
+  le serveur.
+- Dépôt : `data/` est ignoré sauf liste (`.gitignore`) ; `tests.test_depot`
+  refuse une donnée personnelle ou un secret suivi par Git.
+- Le modèle peut modifier ou supprimer tâches et rendez-vous sans confirmation :
+  garde-fous A/B/C prévus en phase 3.
+- `torch` 2.11.0 : faille connue de `torch.jit.script` (locale, non utilisée
+  avec des données extérieures), corrigée en 2.13 ; à suivre.
+- L'adresse du serveur est écrite en dur dans `interfaces/static/loading.js`
   (à garder identique à `config.py`).
 - Le lanceur arrête un ancien serveur resté actif sur le port 8000 avant d'en
-  démarrer un neuf (sinon l'ancien code tournait après une mise à jour).
+  démarrer un neuf (sinon l'ancien code tournait après une mise à jour). Il
+  n'arrête que ce qui répond comme Élise, jamais un autre programme.
 - Versions figées dans `constraints.txt` (pip freeze du PC, 2026-12-03) depuis
   que PyAV 19 a cassé Whisper (retiré depuis). Toute nouvelle dépendance doit y être ajoutée
   avec la version testée.
@@ -343,7 +356,7 @@ Repères techniques utiles :
 - Lancement complet : `npx tauri dev`. Web seul :
   `python -m uvicorn interfaces.web:app --host 127.0.0.1 --port 8000`
   (depuis la racine du projet, pour les imports).
-- Tests : `python -m unittest tests.test_memoire tests.test_modele tests.test_voix tests.test_ecoute tests.test_confirmation_vocale`
+- Tests : `python -m unittest tests.test_memoire tests.test_modele tests.test_voix tests.test_ecoute tests.test_confirmation_vocale tests.test_dialogue tests.test_echo tests.test_rapidite tests.test_etat tests.test_volume tests.test_protection tests.test_depot`
   (sans réseau, ni Ollama, ni carte son ; les tests sur vrais modèles sont sautés s'il est absent).
 - Validation de la couche sur les scénarios de la phase 0 (appels réels,
   quelques centimes) : `python -m phase0.test_modeles --passage 6`.

@@ -1,9 +1,9 @@
+import json
 import subprocess
 import sys
 import time
 import urllib.request, urllib.error
 from services import ollama
-import webbrowser
 import threading
 import os
 
@@ -95,10 +95,11 @@ def attendre_web(processus):
             time.sleep(1)
 
 def web_est_pret():
+    """Élise (et pas un autre programme) répond sur son port."""
     url = f"{config.URL_WEB}/health"
     try:
         with urllib.request.urlopen(url, timeout=1) as reponse:
-            return reponse.status == 200
+            return json.loads(reponse.read(1000)) == {"status": "ok"}
     except urllib.error.HTTPError as erreur:
         print("Serveur trouvé, mais /health répond :", erreur.code)
         return False
@@ -172,10 +173,6 @@ def arreter_port_web():
             flush=True
         )
         return False
-
-def ouvrir_interface():
-    webbrowser.open(f"{config.URL_WEB}/")
-
 
 def arreter_processus(processus, nom):
     if processus is None:
@@ -261,7 +258,12 @@ finally:
     print("Nettoyage des services...", flush=True)
 
     arreter_processus(processus_web, "serveur web")
-    arreter_port_web()
+
+    # Seulement si c'est encore Élise qui répond : le port peut servir à un
+    # autre programme, qu'il ne faut pas arrêter.
+    if web_est_pret():
+        arreter_port_web()
+
     # Libère la mémoire graphique : secours (s'il a servi) et mémoire.
     ollama.decharger_modele()
     ollama.decharger_embedding()

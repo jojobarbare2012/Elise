@@ -4,7 +4,7 @@ envoyé sur GitHub) et décommente ce que tu veux changer : ces valeurs
 remplacent celles de config.py, sans bloquer les mises à jour (git pull).
 
 Après un changement, relance Élise. Le port du serveur ne se change pas
-ici (il est aussi écrit dans interfaces/static/loading.html).
+ici (il est aussi écrit dans interfaces/static/loading.js).
 """
 
 # Journaux détaillés le temps d'un diagnostic (texte des échanges visible) :

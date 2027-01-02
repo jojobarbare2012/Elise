@@ -1,5 +1,5 @@
-import { marked } from "./marked.esm.js";
 import { Scene } from "./logo.js";
+import { rendreMarkdown } from "./rendu.js";
 
 // Dépense du mois (estimation locale) et mode secours.
 function afficherBudget(etat) {
@@ -113,6 +113,30 @@ function ameliorerBlocsCode(conteneur) {
     });
 }
 
+// Réponses à redessiner à la prochaine image : élément → texte complet.
+const rendusEnAttente = new Map();
+
+/**
+ * Affiche une réponse en cours. Les morceaux arrivent par dizaines par
+ * seconde et chaque rendu reprend tout le texte : une fois par image suffit.
+ */
+function afficherReponse(element, texte) {
+    if (rendusEnAttente.size === 0) {
+        requestAnimationFrame(() => {
+            for (const [message, contenu] of rendusEnAttente) {
+                message.innerHTML = rendreMarkdown(contenu);
+                coloriserCode(message);
+                ameliorerBlocsCode(message);
+            }
+
+            rendusEnAttente.clear();
+            scrollerEnBas();
+        });
+    }
+
+    rendusEnAttente.set(element, texte);
+}
+
 function scrollerEnBas() {
     if (!autoScrollActif) {
         return;
@@ -190,10 +214,7 @@ async function envoyerMessage() {
 
         texteComplet += morceau;
 
-        messageElise.innerHTML = marked.parse(texteComplet);
-        coloriserCode(messageElise);
-        ameliorerBlocsCode(messageElise);
-        scrollerEnBas()
+        afficherReponse(messageElise, texteComplet);
     }
 }
 
@@ -354,12 +375,7 @@ socket.addEventListener("message", (event) => {
     if (donnees.type === "reponse") {
     texteEliseCourant += donnees.contenu;
 
-    messageEliseCourant.innerHTML =
-        marked.parse(texteEliseCourant);
-        coloriserCode(messageEliseCourant);
-        ameliorerBlocsCode(messageEliseCourant);
-
-    scrollerEnBas()
+    afficherReponse(messageEliseCourant, texteEliseCourant);
     }
     if (donnees.type === "interruption") {
         // Jonathan l'a coupée en parlant : la réponse affichée est marquée.

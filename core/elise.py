@@ -39,30 +39,6 @@ REPONSES_NEGATIVES = {
     "ne change rien"
 }
 
-def filtrer_code_pour_tts(texte, dans_bloc_code):
-    sortie = []
-    i = 0
-
-    while i < len(texte):
-        if texte.startswith("```", i):
-            dans_bloc_code = not dans_bloc_code
-            i += 3
-
-            # saute éventuellement le nom du langage
-            if dans_bloc_code:
-                while i < len(texte) and texte[i] != "\n":
-                    i += 1
-
-            continue
-
-        if not dans_bloc_code:
-            sortie.append(texte[i])
-
-        i += 1
-
-    return "".join(sortie), dans_bloc_code
-
-
 def normaliser_reponse_confirmation(message: str):
     # "Oui." (transcription), " OK ! " → "oui", "ok"
     message = message.lower().strip(" \t\n.!?,;…")

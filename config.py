@@ -59,7 +59,7 @@ FICHIER_LOG_WEB = DOSSIER_LOGS / "web.log"
 # (chapitre 09, audit de la V0). Ne pas remettre 0.0.0.0.
 HOTE_WEB = "127.0.0.1"
 
-# Si tu le changes, change aussi l'adresse dans interfaces/static/loading.html.
+# Si tu le changes, change aussi l'adresse dans interfaces/static/loading.js.
 PORT_WEB = 8000
 
 URL_WEB = f"http://{HOTE_WEB}:{PORT_WEB}"

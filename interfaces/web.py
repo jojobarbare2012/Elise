@@ -32,6 +32,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from queue import Queue
 from fastapi.staticfiles import StaticFiles
 from threading import Thread, Lock
+from interfaces.protection import Protection
 from services import stt, tts
 from services.voix.pocket import charger_moteur as charger_moteur_voix
 import asyncio
@@ -49,17 +50,9 @@ sys.stdout.reconfigure(
 
 
 
-app = FastAPI()
-@app.middleware("http")
-async def desactiver_cache_dev(request, call_next):
-    response = await call_next(request)
-
-    if request.url.path.startswith("/static/"):
-        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-        response.headers["Pragma"] = "no-cache"
-        response.headers["Expires"] = "0"
-
-    return response
+# Pas de documentation automatique : elle décrirait toutes les commandes.
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(Protection)
 app.mount(
     "/static",
     StaticFiles(directory=config.DOSSIER_STATIC),
@@ -158,16 +151,6 @@ def envoyer_confirmation_memoire(texte):
             assistant.id_modification_proposee,
             texte
         )
-
-
-@app.post("/message")
-def recevoir_message(donnees: MessageUtilisateur):
-    reponse = assistant.repondre(donnees.message)
-
-    return {
-        "reponse": reponse
-    }
-
 
 
 def worker_reponse(message, file_stream):
@@ -426,16 +409,7 @@ def route_budget():
 
 @app.get("/")
 def afficher_interface():
-    response = FileResponse(config.DOSSIER_STATIC / "index.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    return response
-
-@app.get("/vocal")
-def etat_vocal():
-    return {
-        "vocal_actif": dialogue.ecoute_active()
-    }
+    return FileResponse(config.DOSSIER_STATIC / "index.html")
 
 @app.post("/vocal/activer")
 def active_vocal():

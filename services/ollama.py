@@ -10,7 +10,6 @@ URL_OLLAMA = config.URL_OLLAMA
 
 # Depuis l'étape 1.1, Ollama ne sert plus qu'à la mémoire et au secours.
 MODELE_PRINCIPAL = config.MODELE_SECOURS
-TAILLE_CONTEXTE = config.TAILLE_CONTEXTE_SECOURS
 
 
 def est_actif():
@@ -47,55 +46,6 @@ def attendre(timeout=60):
         time.sleep(1)
 
     return False
-
-
-def charger_modele(
-    modele=MODELE_PRINCIPAL,
-    keep_alive="30m"
-):
-    donnees = json.dumps({
-        "model": modele,
-        "messages": [
-            {
-                "role": "user",
-                "content": "Réponds uniquement par OK."
-            }
-        ],
-        "stream": False,
-        "keep_alive": keep_alive,
-        # Doit rester identique à services/modele/ollama_local.py, sinon
-        # Ollama recharge le modèle au premier message.
-        "options": {
-            "num_ctx": TAILLE_CONTEXTE
-        }
-    }).encode("utf-8")
-
-    requete = urllib.request.Request(
-        f"{URL_OLLAMA}/api/chat",
-        data=donnees,
-        headers={
-            "Content-Type": "application/json"
-        },
-        method="POST"
-    )
-
-    try:
-        with urllib.request.urlopen(
-            requete,
-            timeout=120
-        ) as reponse:
-            reponse.read()
-
-        return True
-
-    except Exception as erreur:
-        print(
-            "[OLLAMA] Erreur chargement modèle :",
-            repr(erreur),
-            flush=True
-        )
-
-        return False
 
 
 def decharger_embedding(modele=None):

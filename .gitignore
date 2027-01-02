@@ -18,7 +18,6 @@ debug_tts.wav
 test_f5.wav
 test_fish.wav
 tests/infer_cli_basic.wav
-data/liste_tache.json
 
 .env
 
@@ -37,24 +36,21 @@ logs/
 data/temp/*
 !data/temp/.gitkeep
 
-# Données personnelles d'Élise (recréées automatiquement si absentes)
-data/memoire.db
-data/calendrier.db
-data/profil.json
+# data/ : tout est personnel (mémoire, agenda, tâches, jetons, dépenses, voix
+# calculées), sauf ces fichiers. Un nouveau fichier est donc ignoré d'office.
+data/*
+!data/applications.json
+!data/temp/
+!data/voices/
+data/voices/*
+!data/voices/voix_elise.wav
 
-# Voix clonée : fichiers recalculés depuis data/voices/voix_elise.wav
-data/voices/reference_elise.wav
-data/voices/reference_elise_x*.wav
-data/voices/voix_elise*.safetensors
-
-# Dépenses de l'API (estimation locale, recréée automatiquement)
-data/depenses.json
-data/depenses.tmp
-
-# Spotify : configuration du compte et jeton de connexion
-data/spotify.json
-data/spotify_jeton.json
-data/spotify_miroir.json
+# Secrets et bases, où qu'ils soient
+.env.*
+*.pem
+*.key
+*.db
+*.sqlite*
 
 # Phase 0 : audio généré par le test des voix (à écouter en local)
 phase0/voix/sorties/

@@ -2,9 +2,10 @@ import sqlite3
 from datetime import date, datetime
 import json
 import ollama
-import math
+import numpy as np
 import re
 import time
+from functools import lru_cache
 
 import config
 from core.journal import apercu
@@ -490,8 +491,8 @@ def trouver_souvenir_actif(id_souvenir: int):
     return souvenir
 
 def trouver_candidats_conflit(nouveau_souvenir):
-    nouveau_embedding = generer_embedding_souvenir(
-        nouveau_souvenir["contenu"]
+    vecteur_nouveau = vecteur_unitaire(
+        generer_embedding_souvenir(nouveau_souvenir["contenu"])
     )
 
     candidats = []
@@ -500,13 +501,9 @@ def trouver_candidats_conflit(nouveau_souvenir):
     # à Lyon » (personnel) se contredisent même classés différemment.
     for souvenir in lister_souvenirs_actifs():
 
-        embedding_souvenir = json.loads(
-            souvenir["embedding"]
-        )
-
         score = similarite_cosinus(
-            embedding_souvenir,
-            nouveau_embedding
+            lire_vecteur(souvenir["embedding"]),
+            vecteur_nouveau
         )
 
         if score >= SEUIL_CONFLIT:
@@ -866,12 +863,6 @@ def generer_embedding_souvenir(texte: str):
     )
 
 
-def generer_embedding_requete(texte: str):
-    return generer_embedding(
-        f"{PREFIXE_REQUETE}{texte}"
-    )
-
-
 def generer_embeddings_requetes(textes):
     """
     Plusieurs requêtes en un seul appel à Ollama (étape 1.6 : deux appels
@@ -887,13 +878,29 @@ def generer_embeddings_requetes(textes):
 
     return list(reponse["embeddings"])
 
+@lru_cache(maxsize=2048)
+def lire_vecteur(embedding):
+    """
+    Vecteur unitaire d'un souvenir, depuis son texte JSON. Gardé en mémoire :
+    relire tous les souvenirs à chaque question prenait de plus en plus de
+    temps avec leur nombre.
+    """
+    return vecteur_unitaire(json.loads(embedding))
+
+
+def vecteur_unitaire(valeurs):
+    vecteur = np.asarray(valeurs, dtype=np.float64)
+    norme = np.linalg.norm(vecteur)
+    vecteur = vecteur / norme if norme else vecteur
+    # Partagé par le cache : personne ne doit le modifier.
+    vecteur.flags.writeable = False
+
+    return vecteur
+
+
 def similarite_cosinus(a, b):
-    produit_scalaire = sum(x * y for x, y in zip(a, b))
-
-    norme_a = math.sqrt(sum(x * x for x in a))
-    norme_b = math.sqrt(sum(y * y for y in b))
-
-    return produit_scalaire / (norme_a * norme_b)
+    """a et b : vecteurs unitaires (lire_vecteur, vecteur_unitaire)."""
+    return float(np.dot(a, b))
 
 
 def trouver_souvenirs_similaires(nouveau_contenu, message_precedent=None):
@@ -907,15 +914,16 @@ def trouver_souvenirs_similaires(nouveau_contenu, message_precedent=None):
     if message_precedent:
         requetes.append(f"{message_precedent} {nouveau_contenu}")
 
-    embeddings_requetes = generer_embeddings_requetes(requetes)
+    embeddings_requetes = [
+        vecteur_unitaire(embedding)
+        for embedding in generer_embeddings_requetes(requetes)
+    ]
     souvenirs = lister_souvenirs_actifs()
 
     candidats = []
 
     for souvenir in souvenirs:
-        embedding_souvenir = json.loads(
-            souvenir["embedding"]
-        )
+        embedding_souvenir = lire_vecteur(souvenir["embedding"])
 
         score = max(
             similarite_cosinus(embedding_souvenir, embedding_requete)

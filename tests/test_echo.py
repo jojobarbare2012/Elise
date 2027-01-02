@@ -7,7 +7,6 @@ Depuis la racine du projet :
     python -m unittest tests.test_echo
 """
 
-import threading
 import time
 import unittest
 from unittest import mock
